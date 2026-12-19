@@ -51,5 +51,5 @@ test('filter keeps IPPure result and fallback result together', async () => {
   assert.equal(result[0].residentialCheck.source, 'ippure');
   assert.equal(result[1].residentialCheck.source, 'homeguardian-hostname-fallback');
   assert.equal(calls.filter(url => url.includes('192.0.2.1')).length, 2);
-  assert.equal(calls.filter(url => url.includes('/api/ads?tag=home')).length, 4);
+  assert.equal(calls.filter(url => url.includes('/api/ads?tag=home')).length, 2);
 });

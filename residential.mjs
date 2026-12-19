@@ -20,9 +20,16 @@ async function fetchIpPurePath(path, session, fetcher, { allowUnsuccessful = fal
   for (let attempt = 0; attempt < IPPURE_MAX_ATTEMPTS; attempt++) {
     const headers = {
       accept: '*/*',
+      'accept-language': 'en-US',
       origin: 'https://ippure.com',
       referer: 'https://ippure.com/',
-      'user-agent': 'vpngate-mihomo-sub/0.2.0',
+      'sec-ch-ua': '"Chromium";v="131", "Not_A Brand";v="24", "Google Chrome";v="131"',
+      'sec-ch-ua-mobile': '?0',
+      'sec-ch-ua-platform': '"Linux"',
+      'sec-fetch-dest': 'empty',
+      'sec-fetch-mode': 'cors',
+      'sec-fetch-site': 'cross-site',
+      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     };
     if (session.key && session.serverTime && session.localTime) {
       const timestamp = Math.floor(session.serverTime + Date.now() - session.localTime);
@@ -36,7 +43,8 @@ async function fetchIpPurePath(path, session, fetcher, { allowUnsuccessful = fal
     try {
       payload = await response.json();
     } catch {
-      throw new Error(`IPPure ${path} returned non-JSON data`);
+      const contentType = response.headers.get('content-type') || 'unknown content type';
+      throw new Error(`IPPure ${path} returned non-JSON data (HTTP ${response.status}, ${contentType})`);
     }
     const nextKey = response.headers.get('x-k');
     const nextTime = Number(response.headers.get('x-t'));
@@ -78,18 +86,24 @@ export function classifyIpPure(basic, risk, requestedIP) {
   };
 }
 
-async function checkWithIpPure(server, fetcher) {
+async function createIpPureSession(fetcher) {
   const session = {};
   await fetchIpPurePath('/api/ads?tag=home', session, fetcher, { allowUnsuccessful: true });
+  if (!session.key || !session.serverTime) throw new Error('IPPure did not issue an authentication challenge');
+  return session;
+}
+
+async function checkWithIpPure(server, fetcher, session) {
   const ip = encodeURIComponent(server.ip);
   const basic = await fetchIpPurePath(`/api/info/ip-basic/${ip}`, session, fetcher);
   const risk = await fetchIpPurePath(`/api/info/ip-risk/${ip}`, session, fetcher);
   return classifyIpPure(basic, risk, server.ip);
 }
 
-export async function classifyResidentialServer(server, fetcher = fetch) {
+export async function classifyResidentialServer(server, fetcher = fetch, sharedSession) {
   try {
-    return await checkWithIpPure(server, fetcher);
+    const session = sharedSession || await createIpPureSession(fetcher);
+    return await checkWithIpPure(server, fetcher, session);
   } catch (error) {
     return {
       residential: classifyHomeGuardianHost(server.hostName),
@@ -103,6 +117,13 @@ export async function filterResidentialServers(servers, { fetcher = fetch, concu
   const limit = Math.max(1, Math.min(MAX_CONCURRENCY, Math.floor(concurrency) || DEFAULT_CONCURRENCY));
   const decisions = new Map();
   const uniqueServers = [...new Map(servers.filter(server => server?.ip).map(server => [server.ip, server])).values()];
+  let session = null;
+  let sessionError = null;
+  try {
+    session = await createIpPureSession(fetcher);
+  } catch (error) {
+    sessionError = error;
+  }
   let cursor = 0;
 
   async function run() {
@@ -110,7 +131,9 @@ export async function filterResidentialServers(servers, { fetcher = fetch, concu
       const index = cursor++;
       if (index >= uniqueServers.length) return;
       const server = uniqueServers[index];
-      decisions.set(server.ip, await classifyResidentialServer(server, fetcher));
+      decisions.set(server.ip, sessionError
+        ? { residential: classifyHomeGuardianHost(server.hostName), source: 'homeguardian-hostname-fallback', reason: sessionError.message }
+        : await classifyResidentialServer(server, fetcher, session));
     }
   }
 
