@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
 import zlib from 'node:zlib';
 import { buildStatic } from '../scripts/build-static.mjs';
+import { copyWorkerAssets } from '../scripts/build-worker-assets.mjs';
 import { copySiteAssets, siteAssets } from '../scripts/site-assets.mjs';
 
 async function outputDirectory(t) {
@@ -13,6 +14,29 @@ async function outputDirectory(t) {
   t.after(() => rm(output, { recursive: true, force: true }));
   return output;
 }
+
+const includeFixtureRelays = async servers => servers.map(server => ({
+  ...server,
+  residential: true,
+  residentialCheck: { source: 'test' },
+}));
+
+test('Worker assets bundle the snapshot from the checked-out repository', async t => {
+  const project = await mkdtemp(join(tmpdir(), 'vpngate-worker-project-'));
+  const staging = await mkdtemp(join(tmpdir(), 'vpngate-worker-assets-'));
+  t.after(() => Promise.all([
+    rm(project, { recursive: true, force: true }),
+    rm(staging, { recursive: true, force: true }),
+  ]));
+  const snapshot = JSON.stringify({ residentialCount: 1, servers: [{ ip: '192.0.2.1' }] });
+  await mkdir(join(project, 'generated'));
+  await writeFile(join(project, 'generated', 'snapshot.json'), snapshot);
+  await copyWorkerAssets(project, staging, async directory => {
+    await writeFile(join(directory, 'index.html'), '<html></html>');
+  });
+  assert.equal(await readFile(join(staging, 'generated', 'snapshot.json'), 'utf8'), snapshot);
+  assert.equal(await readFile(join(staging, 'index.html'), 'utf8'), '<html></html>');
+});
 
 test('a failed upstream refresh preserves the last published subscription', {
   skip: !zlib.zstdDecompressSync,
@@ -69,7 +93,7 @@ test('an existing subscription fetches revised rule bytes from a fresh Pages dep
   ].join('\n');
   const csv = [
     '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64',
-    'example,192.0.2.25,10,20,300,Japan,JP,1,2,3,4,none,test,test,' + Buffer.from(profile).toString('base64'),
+    'vpn123456,192.0.2.25,10,20,300,Japan,JP,1,2,3,4,none,test,test,' + Buffer.from(profile).toString('base64'),
   ].join('\n');
   let revision = 1;
   t.mock.method(globalThis, 'fetch', async url => {
@@ -81,9 +105,9 @@ test('an existing subscription fetches revised rule bytes from a fresh Pages dep
     return new Response(zlib.zstdCompressSync(header));
   });
   const base = 'https://example.com/pages/';
-  await buildStatic(base, first);
+  await buildStatic(base, first, { classifyResidentialServers: includeFixtureRelays });
   revision = 2;
-  await buildStatic(base, second);
+  await buildStatic(base, second, { classifyResidentialServers: includeFixtureRelays });
   for (const output of [first, second]) {
     const snapshot = JSON.parse(await readFile(join(output, 'api/servers.json'), 'utf8'));
     const subscription = await readFile(join(output, 'subscription.yaml'), 'utf8');

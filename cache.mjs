@@ -3,18 +3,18 @@ import { dirname } from 'node:path';
 import { makeSnapshot, ttlSeconds } from './api.mjs';
 import { fetchServers } from './vpngate.mjs';
 
-export async function openCache(file, load = fetchServers) {
+export async function openCache(file, load = fetchServers, snapshotOptions = {}) {
   let current, pending;
   let retryAt = 0;
   try {
-    current = makeSnapshot(JSON.parse(await readFile(file, 'utf8')));
+    current = await makeSnapshot(JSON.parse(await readFile(file, 'utf8')), snapshotOptions);
   } catch (error) {
     if (error.code !== 'ENOENT') console.warn('Ignoring invalid server cache', error.message);
   }
 
   async function refresh() {
     const raw = await load();
-    const snapshot = makeSnapshot(raw);
+    const snapshot = await makeSnapshot(raw, snapshotOptions);
     const temporary = file + '.' + process.pid + '.tmp';
     try {
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });

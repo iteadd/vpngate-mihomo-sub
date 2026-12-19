@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { makeSnapshot } from '../api.mjs';
+import { filterResidentialServers } from '../residential.mjs';
 import { ruleSources } from '../public/subscription.mjs';
 import { fetchServers } from '../vpngate.mjs';
 import { siteAssets, copySiteAssets } from './site-assets.mjs';
@@ -63,7 +64,10 @@ async function checkOutput(output) {
   await checkDirectory();
 }
 
-export async function buildStatic(baseURL, directory = 'dist') {
+export async function buildStatic(baseURL, directory = 'dist', {
+  load = fetchServers,
+  classifyResidentialServers = filterResidentialServers,
+} = {}) {
   if (typeof zlib.zstdDecompressSync !== 'function') {
     throw new Error('Static builds require Node.js 22.15+ LTS or 24+ with Zstandard support');
   }
@@ -71,9 +75,13 @@ export async function buildStatic(baseURL, directory = 'dist') {
   const output = resolve(directory);
   await checkOutput(output);
 
-  const [feed, rules] = await Promise.all([fetchServers(), Promise.all(ruleSources.map(downloadRule))]);
+  const [feed, rules] = await Promise.all([load(), Promise.all(ruleSources.map(downloadRule))]);
   const rulesBaseURL = new URL('rules/', base);
-  const { data, subscription } = makeSnapshot(feed, { rulesBaseURL });
+  const { data, subscription } = await makeSnapshot(feed, {
+    rulesBaseURL,
+    residentialOnly: true,
+    filterResidentialServers: classifyResidentialServers,
+  });
   if (!subscription?.count) throw new Error('The feed contained no convertible servers');
 
   // Keep temporary files beside the site, outside the directory served or uploaded.

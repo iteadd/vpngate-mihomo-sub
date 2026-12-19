@@ -2,12 +2,37 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-Import the public VPN Gate relay list into Clash Verge Rev as a Mihomo subscription. Your device connects directly to the volunteer relay you select. You can also use the website to find a relay and download its OpenVPN profile.
+Import VPN Gate volunteer relays that pass the residential-candidate filter into Clash Verge Rev as a Mihomo subscription. IPPure is tried first for residence and risk classification; if its web API fails or returns invalid data, the HomeGuardian hostname heuristic is used. Your device connects directly to the selected volunteer relay.
 
-[Browse relays](https://webliang.github.io/vpngate-mihomo-sub/) · [Download subscription](https://webliang.github.io/vpngate-mihomo-sub/subscription.yaml) · [GitHub](https://github.com/webLiang/vpngate-mihomo-sub)
+[Browse relays](https://your-worker.workers.dev/) · [Download subscription](https://your-worker.workers.dev/subscription.yaml) · [GitHub](https://github.com/iteadd/vpngate-mihomo-sub)
 
-## Client compatibility and downloads
+## Residential IP filtering
 
+The generated subscription first queries each VPN Gate server IP through IPPure's web endpoints `/api/info/ip-basic/{ip}` and `/api/info/ip-risk/{ip}`. A server is accepted as residential only when `is_residential === true` and `risk_score < 40`. If IPPure fails, its challenge cannot be completed, fields are invalid, or the returned IP does not match, the generator falls back to HomeGuardian's hostname heuristic: it rejects `public-vpn` and accepts `vpn` followed by at least five digits or `vpnv` followed by digits. If neither method can classify the server, it is omitted from the residential subscription.
+
+This classifies the VPN Gate server IP, not a proven post-OpenVPN exit IP. IPPure's endpoints are web-internal and may change; the fallback prevents a temporary IPPure outage from producing an empty result.
+
+## GitHub Actions + Cloudflare Worker without GitHub Pages
+
+GitHub Actions only updates the residential snapshot. Cloudflare's native GitHub integration builds and deploys the Worker, so no GitHub Pages or Cloudflare API-token GitHub secrets are required.
+
+### One-time setup
+
+1. In GitHub **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions** so the snapshot workflow can commit `generated/snapshot.json`.
+2. In Cloudflare Dashboard, choose **Workers & Pages → Create application → Connect to Git**, authorize the Cloudflare GitHub App for this repository, and select the repository and `main` branch.
+3. In Workers Builds, set build command to `npm test` and deploy command to `npx wrangler@4 deploy`. The repository's `wrangler.toml` invokes a build script that bundles the checked-out `generated/snapshot.json` into Worker assets. Cloudflare only needs to check out the connected repository; no snapshot URL or Cloudflare API credentials need to be configured.
+
+### First deployment
+
+1. In GitHub **Actions → Update residential snapshot → Run workflow**, run it once and wait for it to commit `generated/snapshot.json`.
+2. Cloudflare Git integration automatically builds and deploys after the snapshot/code commit. The snapshot workflow runs every two hours; the Worker serves the snapshot bundled from that same repository checkout and Cloudflare caches it at the edge for five minutes.
+3. Import this URL into Clash:
+
+```text
+https://your-worker-domain/subscription.yaml
+```
+
+Only the snapshot workflow needs GitHub Actions write permission. Cloudflare handles Worker deployment authentication through its Git integration.
 This project generates a Mihomo YAML subscription containing **OpenVPN** relays (`type: openvpn`). A client must support this outbound protocol; accepting Clash subscriptions alone is not enough. Use **Mihomo v1.19.28 or later**, preferably **v1.19.34 or later**, as tested here. CBC support starts at v1.19.26, but all connection stability options used below require v1.19.28. [Mihomo OpenVPN options](https://github.com/MetaCubeX/mihomo/blob/v1.19.28/adapter/outbound/openvpn.go)
 
 - **Windows / macOS / Linux:** use [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev/releases/latest). Choose the maintained **Rev** project when downloading, rather than the old Clash Verge.
@@ -33,7 +58,7 @@ On a physical Android 12 device, Clash Mi 1.0.33 with Mihomo 1.19.34 successfull
 Copy this subscription URL. It stays the same when the relay list changes.
 
 ```text
-https://webliang.github.io/vpngate-mihomo-sub/subscription.yaml
+https://your-worker-domain/subscription.yaml
 ```
 
 1. Download the Clash Verge Rev installer for your operating system and processor from the official release page. Open the app and check the **Mihomo core version** in Settings. Use **v1.19.28 or later**, preferably **v1.19.34 or later**, for the OpenVPN ciphers and connection stability options in this subscription. [Official installers](https://github.com/clash-verge-rev/clash-verge-rev/releases/latest)
@@ -47,9 +72,9 @@ https://webliang.github.io/vpngate-mihomo-sub/subscription.yaml
 
 ## Updates, routing and exports
 
-GitHub Actions is scheduled to rebuild the public subscription every **two hours**. If a build fails, the last successful publication stays available. Update the profile in Clash to fetch it. The relay count changes as volunteers join and leave. If a relay times out, test another one from your device.
+GitHub Actions updates the residential snapshot every **two hours** and commits it to the repository. Cloudflare's connected Git integration then deploys the updated Worker, and the fixed subscription URL serves the latest snapshot. If the node list changes, update the profile in Clash. Node availability changes as volunteers join and leave; if a relay times out, test another one from your device.
 
-Each client keeps its own downloaded copy, so the same URL can show different relays when clients last updated at different times. The YAML header records the **source fetch time in UTC and converted relay count** to identify the snapshot. Set subscription refresh to **two hours** in your client. For Clash Mi using GitHub Pages, turn off the preference for the provider's update interval and select a local two-hour interval; the app defaults to 24 hours, and Pages cannot provide the custom update header. The local service and Worker send `profile-update-interval: 2` for clients that support it. Mobile refresh checks depend on app activity or VPN connection and do not guarantee an exact background schedule. Auto/Fallback health checks test existing relays; they do not download a new subscription.
+Each client stores its own downloaded profile, so clients can show different nodes until refreshed. The YAML header records the **snapshot time (UTC) and filtered relay count**. Set the client subscription refresh interval to **two hours**. The Worker sends `profile-update-interval: 2` to clients that honor that header. Mobile refresh checks depend on app activity or VPN connection and are not guaranteed to run on an exact background schedule. Auto/Fallback checks test existing relays; they do not download a new snapshot.
 
 In Rule mode, private destinations and listed Chinese domains go directly. Listed domains outside China use the selected relay. For remaining destinations, Chinese IP ranges go directly and the rest use the relay. The five `RULE-SET` entries refer to downloadable MetaCubeX rule sets, which Mihomo checks every 24 hours. [Rule data](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo)
 
@@ -73,28 +98,29 @@ Use `http://127.0.0.1:18788/subscription.yaml` in Clash on the same device. Keep
 
 The local service caches the feed for five minutes and can serve its last saved copy if the upstream is temporarily unavailable. `GET /api/servers` returns the source records and their fetch time.
 
-## Publish a static copy
+## Free GitHub account + Cloudflare Worker (no GitHub Pages)
 
-For your own GitHub Pages deployment, enable **Settings → Pages → Source → GitHub Actions** in your repository. The Pages workflow runs on pushes to `main`, every two hours and on manual dispatch. Its build needs access to VPN Gate and GitHub.
+GitHub Actions only updates the residential snapshot. Cloudflare's native GitHub integration builds and deploys the Worker, so you do not need GitHub Pages or Cloudflare API-token GitHub secrets.
 
-```sh
-npm test
-npm run build:static -- https://webliang.github.io/vpngate-mihomo-sub/
+### One-time setup
+
+1. In GitHub **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions** so the snapshot workflow can commit `generated/snapshot.json`.
+2. In Cloudflare Dashboard, choose **Workers & Pages → Create application → Connect to Git**, authorize the Cloudflare GitHub App for this repository, and select the repository and `main` branch.
+3. In Workers Builds, set build command to `npm test` and deploy command to `npx wrangler@4 deploy`. The repository's `wrangler.toml` runs a build script that bundles the checked-out `generated/snapshot.json` into the Worker assets. Cloudflare only needs to check out the connected repository; do not set `SNAPSHOT_URL` or Cloudflare API-token secrets.
+4. The GitHub Actions snapshot workflow writes back to that same repository, so no extra Worker variable is needed.
+
+### First deployment
+
+1. In GitHub **Actions → Update residential snapshot → Run workflow**, run it once and wait for it to commit `generated/snapshot.json`.
+2. Cloudflare Git integration automatically builds and deploys after the snapshot/code commit. The build bundles the snapshot generated in the same checkout; the Worker serves that bundled snapshot and Cloudflare caches it at the edge for five minutes.
+3. Import this URL into Clash:
+
+```text
+https://your-worker-domain/subscription.yaml
 ```
 
-Use Node.js 24 for the static build. For your own deployment, replace the final URL with the public HTTPS directory where you will publish `dist/`, including any repository path. Upload the contents of `dist/` together. It contains the website, relay data in JSON, subscription and five rule files served from the same site.
+Only the snapshot workflow needs GitHub Actions write permission. Cloudflare handles Worker deployment authentication through its Git integration.
 
-## Optional Cloudflare Worker
-
-Wrangler 4 can preview the Worker locally and deploy it to your Cloudflare account. The included configuration serves the site and the subscription without a database.
-
-```sh
-npx wrangler@4 dev
-npx wrangler@4 login
-npx wrangler@4 deploy
-```
-
-Use the HTTPS address printed by Wrangler and append `/subscription.yaml` for Clash. Each edge location caches the feed for five minutes.
 
 ## Credits and license
 

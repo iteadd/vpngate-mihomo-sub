@@ -11,7 +11,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT m
 const origin = 'http://127.0.0.1:' + port;
 const cacheRoot = process.env.XDG_CACHE_HOME ||
   join(homedir(), process.platform === 'darwin' ? 'Library/Caches' : '.cache');
-const getSnapshot = await openCache(join(cacheRoot, 'vpngate-mihomo-sub', 'servers.json'));
+const getSnapshot = await openCache(join(cacheRoot, 'vpngate-mihomo-sub', 'servers.json'), fetchServers, { residentialOnly: true });
 
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',

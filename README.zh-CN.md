@@ -2,12 +2,43 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-把 VPN Gate 志愿者提供的公开节点作为 Mihomo 订阅导入 Clash Verge Rev。设备会直接连接你选择的节点。你也可以在网页上筛选节点并下载原始 OpenVPN 配置。
+把 VPN Gate 志愿者提供的公开节点作为 Mihomo 住宅候选订阅导入 Clash Verge Rev。项目优先用 IPPure 的指定 IP 接口判断住宅性和风险分；IPPure 不可用或返回无效数据时，回退到 HomeGuardian 使用的 hostname 启发式。设备会直接连接你选择的节点。你也可以在网页上筛选节点并下载原始 OpenVPN 配置。
 
-[浏览节点](https://webliang.github.io/vpngate-mihomo-sub/?lang=zh-CN) · [下载订阅](https://webliang.github.io/vpngate-mihomo-sub/subscription.yaml) · [GitHub](https://github.com/webLiang/vpngate-mihomo-sub)
+[浏览节点](https://your-worker.workers.dev/?lang=zh-CN) · [下载订阅](https://your-worker.workers.dev/subscription.yaml) · [GitHub](https://github.com/iteadd/vpngate-mihomo-sub)
 
-## 客户端兼容性与下载
+## 住宅 IP 筛选
 
+生成订阅时，项目先查询 VPN Gate 记录中的节点 IP：
+
+1. 首选 IPPure 网页实际使用的指定 IP 接口 `/api/info/ip-basic/{ip}` 和 `/api/info/ip-risk/{ip}`。
+2. 只有 `is_residential === true` 且风险分 `risk_score < 40` 才认定为住宅 IP；风险分 40 或更高会排除。
+3. IPPure 请求失败、鉴权失败、字段缺失或响应 IP 不匹配时，回退到 `HomeGuardian` 的 hostname 规则：排除 `public-vpn`，接受 `vpn` 后接至少 5 位数字或 `vpnv` 后接数字的节点。
+4. 两种方法都不能判断时，该节点不进入住宅订阅。
+
+这仍是节点服务器 IP 的分类，不能保证 VPN 隧道最终出口 IP 一定相同，也不能保证节点在线。IPPure 是网页内部 API，可能变化；回退规则保证定时任务不会因为 IPPure 暂时不可用而生成空订阅。
+
+## GitHub Actions + Cloudflare Worker（免费 GitHub 账户）
+
+不需要 GitHub Pages，也不需要在 GitHub Secrets 里放 Cloudflare API Token。GitHub Actions 只负责定时生成住宅快照；Cloudflare 通过 Workers 原生 GitHub 集成构建和部署 Worker。
+
+### 一次性配置
+
+1. GitHub 仓库 **Settings → Actions → General → Workflow permissions**，启用 **Read and write permissions**，允许 Actions 提交 `generated/snapshot.json`。
+2. Cloudflare Dashboard 选择 **Workers & Pages → Create application → Connect to Git**，授权 Cloudflare GitHub App 访问你的仓库，选择该仓库的 `main` 分支。
+3. Workers Builds 设置：Build command 填 `npm test`；Deploy command 填 `npx wrangler@4 deploy`。仓库中的 `wrangler.toml` 会调用构建脚本，把当前 checkout 里的 `generated/snapshot.json` 一起复制进 Worker 静态资源目录。部署过程中 Cloudflare 只需把这个仓库 checkout 出来，不需要配置 `SNAPSHOT_URL` 或 Cloudflare API 凭据。
+4. 住宅快照由 GitHub Actions 写回你连接的同一个仓库；不需要在 Worker 设置额外变量。
+
+### 首次部署
+
+1. GitHub 的 **Actions → Update residential snapshot → Run workflow**，手动运行一次，等待它提交 `generated/snapshot.json`。
+2. Cloudflare 的 Git 集成会在代码/快照提交后自动构建并部署 Worker。构建会把 GitHub Actions 写入同一仓库的快照打包进 Worker 资源；之后订阅请求读取随 Worker 部署的快照，并由 Cloudflare 边缘缓存 5 分钟。
+3. Cloudflare 部署完成后，在 Clash 中导入：
+
+```text
+https://你的Worker域名/subscription.yaml
+```
+
+只有 `Update residential snapshot` 需要 GitHub Actions 写仓库权限；Worker 部署认证由 Cloudflare Git 集成处理。项目不使用 GitHub Pages，也不需要 `CLOUDFLARE_API_TOKEN` 或 `CLOUDFLARE_ACCOUNT_ID` Secrets。
 本项目生成包含 **OpenVPN** 节点（`type: openvpn`）的 Mihomo YAML 订阅。客户端需要支持这种出站协议，仅能导入 Clash 订阅还不够。请使用 **Mihomo v1.19.28 或更高版本**，推荐本次验证的 **v1.19.34 或更高版本**。CBC 加密从 v1.19.26 起支持，但下述连接稳定性选项全部生效需要 v1.19.28。 [Mihomo OpenVPN 配置选项](https://github.com/MetaCubeX/mihomo/blob/v1.19.28/adapter/outbound/openvpn.go)
 
 - **Windows / macOS / Linux：**推荐 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev/releases/latest)。下载时认准持续维护的 **Rev** 项目，避免误装旧版 Clash Verge。
@@ -33,7 +64,7 @@ iOS、安卓也可以从网页下载单个节点的原始 `.ovpn` 文件，导�
 复制下面的固定订阅地址。节点列表更新后，继续使用同一地址。
 
 ```text
-https://webliang.github.io/vpngate-mihomo-sub/subscription.yaml
+https://你的Worker域名/subscription.yaml
 ```
 
 1. 从官方发布页下载与你的操作系统和处理器匹配的 Clash Verge Rev 安装包。安装后打开设置，查看 **Mihomo 内核版本**。使用 **v1.19.28 或更高版本**，推荐 **v1.19.34 或更高版本**，以支持订阅中的 OpenVPN 加密和连接稳定性选项。 [官方下载](https://github.com/clash-verge-rev/clash-verge-rev/releases/latest)
@@ -47,9 +78,9 @@ https://webliang.github.io/vpngate-mihomo-sub/subscription.yaml
 
 ## 更新、分流与导出
 
-GitHub Actions 计划**每两小时**重新生成公开订阅。构建失败时，已发布的上一版仍可下载。在 Clash 的订阅页点击更新，即可获取最近一次成功发布的配置。节点数量会随志愿者上线或离线而变化。遇到超时时，在当前设备上测试其他节点。
+GitHub Actions 每两小时更新并提交住宅节点快照，Cloudflare Git 集成随后自动部署 Worker。订阅地址不变，在 Clash 的订阅页点击更新即可获取新快照。
 
-每个客户端各自保存下载的配置，因此同一地址在不同更新时间会显示不同节点。YAML 顶部已标注**源数据抓取时间（UTC）和转换后的节点数**，可用来核对是否为同一批列表。建议把客户端的订阅更新间隔设为 **2 小时**。Clash Mi 使用 GitHub Pages 地址时，关闭“更新时间间隔：优先使用服务商（机场）设置”，再选择本地 2 小时间隔；App 默认是 24 小时，Pages 无法提供自定义的更新响应头。本机服务和 Worker 会通过 `profile-update-interval: 2` 向支持的客户端建议两小时更新。手机端是否检查更新取决于 App 活动或 VPN 连接，不能保证后台准点刷新。Auto/Fallback 的健康检查只检测已有节点，不会下载新的订阅列表。
+每个客户端各自保存下载的配置，因此同一地址在不同更新时间会显示不同节点。YAML 顶部已标注**源快照时间（UTC）和筛选后的节点数**，可用来核对是否为同一批列表。建议把客户端订阅更新间隔设为 **2 小时**。Cloudflare Worker 使用 `profile-update-interval: 2` 提示支持该字段的客户端每两小时更新；手机端是否检查更新取决于 App 活动或 VPN 连接，不能保证后台准点刷新。Auto/Fallback 的健康检查只检测已有节点，不会下载新的订阅列表。
 
 规则模式下，局域网地址和已收录的中国域名直连，已收录的境外域名走所选节点。其余目标按 IP 判断，中国 IP 直连，其余走节点。Clash 的五条 `RULE-SET` 各引用一个可下载的 MetaCubeX 规则集，Mihomo 每 24 小时检查一次更新。 [分流规则数据](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo)
 
@@ -73,28 +104,29 @@ node local.mjs
 
 本机服务缓存节点列表五分钟。上游暂时不可用时，可以继续提供上次保存的数据。`GET /api/servers` 返回原始节点记录及其抓取时间。
 
-## 发布静态站点
+## 免费 GitHub + Cloudflare Worker 部署（不使用 GitHub Pages）
 
-使用自己的 GitHub 仓库部署时，打开 **Settings → Pages → Source**，选择 **GitHub Actions**。Pages 工作流会在推送到 `main` 时运行，每两小时定时运行一次，也可以手动触发。构建环境需要能访问 VPN Gate 和 GitHub。
+仓库内的 GitHub Actions 负责定时更新住宅节点快照；Cloudflare 通过原生 Git 集成部署 Worker。**此方式不需要配置 `CLOUDFLARE_API_TOKEN` 或 `CLOUDFLARE_ACCOUNT_ID`。**不需要开通 GitHub Pages。
 
-```sh
-npm test
-npm run build:static -- https://webliang.github.io/vpngate-mihomo-sub/
+### 一次性设置
+
+1. 在 GitHub 仓库 **Settings → Actions → General → Workflow permissions** 中允许工作流写入仓库内容（`Read and write permissions`），这样快照工作流才能提交 `generated/snapshot.json`。
+2. 在 Cloudflare Dashboard 中选择 **Workers & Pages → Create application → Connect to Git**，连接 GitHub 并选择此仓库和 `main` 分支。授权 Cloudflare GitHub App 访问该仓库即可，不需要 API Token Secret。
+3. 配置 Workers Builds：构建命令设为 `npm test`，部署命令设为 `npx wrangler@4 deploy`。仓库 `wrangler.toml` 会调用构建脚本，把本次 checkout 中的 `generated/snapshot.json` 复制进 Worker 静态资源。Cloudflare 只需 checkout 已连接的仓库，不需要设置 `SNAPSHOT_URL` 或 Cloudflare API 凭据。
+4. 快照工作流提交到同一个仓库，因此 Worker 会随该仓库部署拿到同一份快照；无需额外变量。
+
+### 首次运行
+
+1. 在 GitHub **Actions → Update residential snapshot → Run workflow** 手动运行一次，等待它生成并提交 `generated/snapshot.json`。
+2. Cloudflare 的 Git 集成会在代码/快照提交后自动构建并部署 Worker。构建把同一 checkout 中的快照打包进 Worker 静态资源；订阅请求读取随 Worker 部署的快照，并由 Cloudflare 边缘缓存 5 分钟。
+3. 部署完成后，订阅地址为：
+
+```text
+https://你的Worker域名/subscription.yaml
 ```
 
-静态构建使用 Node.js 24。自托管时，把命令最后的 URL 换成 `dist/` 将要发布到的公开 HTTPS 目录，保留仓库子路径。一起上传 `dist/` 中的内容，其中包括网页、JSON 节点列表、订阅和五份同站点托管的规则文件。
+若要仅通过 GitHub 改了 Worker 代码进行部署，推送到 Cloudflare 连接的分支也会触发自动部署。部署流程使用 Cloudflare 自己的 Git 集成凭据，不要在 GitHub Actions 添加 Wrangler 部署用的 Cloudflare API Token。
 
-## 可选部署到 Cloudflare Workers
-
-使用 Wrangler 4 可在本机预览 Worker，也可部署到自己的 Cloudflare 账号。仓库附带的配置会托管页面和订阅，无需数据库。
-
-```sh
-npx wrangler@4 dev
-npx wrangler@4 login
-npx wrangler@4 deploy
-```
-
-在 Wrangler 输出的 HTTPS 站点地址后添加 `/subscription.yaml`，即可在 Clash 中导入。Worker 在每个边缘位置缓存列表五分钟。
 
 ## 来源与许可
 

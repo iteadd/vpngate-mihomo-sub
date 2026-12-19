@@ -1,0 +1,48 @@
+name: Update residential snapshot
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'api.mjs'
+      - 'vpngate.mjs'
+      - 'public/subscription.mjs'
+      - 'residential.mjs'
+      - 'scripts/build-snapshot.mjs'
+      - 'package.json'
+      - '.github/workflows/update-snapshot.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: residential-snapshot
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test
+        run: npm test
+      - name: Build residential snapshot
+        run: node scripts/build-snapshot.mjs generated/snapshot.json
+      - name: Commit snapshot
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add generated/snapshot.json
+          if git diff --cached --quiet; then
+            echo 'No snapshot changes.'
+          else
+            git commit -m 'chore: update residential VPN Gate snapshot'
+            git push
+          fi

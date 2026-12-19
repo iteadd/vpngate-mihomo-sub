@@ -1,14 +1,18 @@
 import { X509Certificate, createPrivateKey, createPublicKey } from 'node:crypto';
 import { buildSubscription, validateServer } from './public/subscription.mjs';
+import { filterResidentialServers } from './residential.mjs';
 
 export const ttlSeconds = 300;
 export const subscriptionPath = '/subscription.yaml';
 
-export function makeSnapshot({ fetchedAt, servers }, options) {
+export async function makeSnapshot({ fetchedAt, servers }, options = {}) {
   const timestamp = Date.parse(fetchedAt);
   if (!Number.isFinite(timestamp) || timestamp > Date.now() || !Array.isArray(servers) || !servers.length) {
     throw new Error('Invalid server list or update timestamp');
   }
+  const residentialServers = options.residentialOnly
+    ? await (options.filterResidentialServers || filterResidentialServers)(servers, options.residentialOptions)
+    : servers;
   const verified = new Map();
   function checkCredentials({ ca, cert, key }) {
     // VPN Gate often reuses a credential set across many rows of one feed.
@@ -22,10 +26,21 @@ export function makeSnapshot({ fetchedAt, servers }, options) {
     }
     return verified.get(id);
   }
-  const checked = servers.map(server => ({
+  const checked = residentialServers.map(server => ({
     ...server, conversionError: validateServer(server, checkCredentials),
   }));
-  const data = { error: false, updatedAt: fetchedAt, count: checked.length, servers: checked };
+  const data = {
+    error: false,
+    updatedAt: fetchedAt,
+    count: checked.length,
+    sourceCount: servers.length,
+    residentialCount: options.residentialOnly ? checked.length : undefined,
+    ippureCount: options.residentialOnly
+      ? checked.filter(server => server.residentialCheck?.source === 'ippure').length : undefined,
+    fallbackCount: options.residentialOnly
+      ? checked.filter(server => server.residentialCheck?.source === 'homeguardian-hostname-fallback').length : undefined,
+    servers: checked,
+  };
   const subscription = checked.some(server => !server.conversionError)
     ? buildSubscription(checked, { ...options, updatedAt: fetchedAt }) : null;
   return { data, subscription };
