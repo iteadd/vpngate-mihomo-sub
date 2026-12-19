@@ -3,9 +3,10 @@ import test from 'node:test';
 import { classifyHomeGuardianHost, classifyIpPure, classifyResidentialServer, filterResidentialServers } from '../residential.mjs';
 
 test('IPPure accepts residential IP only when risk score is below 40', () => {
-  assert.equal(classifyIpPure({ ok: true, data: { ip: '192.0.2.1', is_residential: true } }, { ok: true, data: { risk_score: 39 } }, '192.0.2.1').residential, true);
-  assert.equal(classifyIpPure({ ok: true, data: { ip: '192.0.2.1', is_residential: true } }, { ok: true, data: { risk_score: 40 } }, '192.0.2.1').residential, false);
-  assert.throws(() => classifyIpPure({ ok: true, data: { ip: '192.0.2.1', is_residential: true } }, { ok: true, data: { risk_score: 1 } }, '192.0.2.2'));
+  assert.equal(classifyIpPure({ ok: true, data: { ip: '192.0.2.1', asn: { is_residential: true } } }, { ok: true, data: { risk_score: 39 } }, '192.0.2.1').residential, true);
+  assert.equal(classifyIpPure({ ok: true, data: { ip: '192.0.2.1', asn: { is_residential: true } } }, { ok: true, data: { risk_score: 40 } }, '192.0.2.1').residential, false);
+  assert.equal(classifyIpPure({ ok: true, data: { ip: '192.0.2.1', asn: { is_residential: false } } }, { ok: true, data: { risk_score: 1 } }, '192.0.2.1').residential, false);
+  assert.throws(() => classifyIpPure({ ok: true, data: { ip: '192.0.2.1', asn: { is_residential: true } } }, { ok: true, data: { risk_score: 1 } }, '192.0.2.2'));
 });
 
 test('HomeGuardian hostname fallback rejects public-vpn and accepts vpn numeric hosts', () => {
@@ -25,11 +26,17 @@ test('IPPure failure falls back to HomeGuardian hostname heuristic', async () =>
 
 test('filter keeps IPPure result and fallback result together', async () => {
   const calls = [];
-  const fetcher = async (url) => {
-    calls.push(String(url));
+  const fetcher = async (url, options = {}) => {
     const endpoint = String(url);
+    calls.push(endpoint);
+    if (endpoint.includes('/api/ads?tag=home') && !options.headers?.['x-k']) {
+      return new Response(JSON.stringify({ ok: false }), {
+        headers: { 'x-k': 'test-key', 'x-t': String(Date.now()) },
+      });
+    }
+    if (endpoint.includes('/api/ads?tag=home')) return Response.json({ ok: true, data: [] });
     if (endpoint.includes('ip-basic')) {
-      return Response.json({ ok: true, data: { ip: '192.0.2.1', is_residential: true } });
+      return Response.json({ ok: true, data: { ip: '192.0.2.1', asn: { is_residential: true } } });
     }
     if (endpoint.includes('ip-risk')) {
       return Response.json({ ok: true, data: { risk_score: 10 } });
@@ -44,4 +51,5 @@ test('filter keeps IPPure result and fallback result together', async () => {
   assert.equal(result[0].residentialCheck.source, 'ippure');
   assert.equal(result[1].residentialCheck.source, 'homeguardian-hostname-fallback');
   assert.equal(calls.filter(url => url.includes('192.0.2.1')).length, 2);
+  assert.equal(calls.filter(url => url.includes('/api/ads?tag=home')).length, 4);
 });

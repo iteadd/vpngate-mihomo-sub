@@ -15,7 +15,7 @@ async function hmacSha256Hex(keyText, message) {
   return Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function fetchIpPurePath(path, session, fetcher) {
+async function fetchIpPurePath(path, session, fetcher, { allowUnsuccessful = false } = {}) {
   const url = IPPURE_BASE_URL + path;
   for (let attempt = 0; attempt < IPPURE_MAX_ATTEMPTS; attempt++) {
     const headers = {
@@ -46,7 +46,7 @@ async function fetchIpPurePath(path, session, fetcher) {
       session.localTime = Date.now();
       continue;
     }
-    if (!response.ok || payload?.ok !== true) {
+    if (!response.ok || (!allowUnsuccessful && payload?.ok !== true)) {
       throw new Error(`IPPure ${path} returned HTTP ${response.status} or an unsuccessful result`);
     }
     return payload;
@@ -63,13 +63,14 @@ export function classifyHomeGuardianHost(host) {
 export function classifyIpPure(basic, risk, requestedIP) {
   const data = basic?.data;
   const riskData = risk?.data;
+  const residential = data?.asn?.is_residential ?? data?.is_residential;
   const score = Number(riskData?.risk_score ?? riskData?.fraudScore);
   if (basic?.ok !== true || risk?.ok !== true || data?.ip !== requestedIP ||
-      typeof data.is_residential !== 'boolean' || !Number.isFinite(score)) {
+      typeof residential !== 'boolean' || !Number.isFinite(score)) {
     throw new Error('IPPure response is incomplete or does not match the requested IP');
   }
   return {
-    residential: data.is_residential && score < 40,
+    residential: residential && score < 40,
     source: 'ippure',
     riskScore: score,
     ipType: data.type || null,
@@ -79,6 +80,7 @@ export function classifyIpPure(basic, risk, requestedIP) {
 
 async function checkWithIpPure(server, fetcher) {
   const session = {};
+  await fetchIpPurePath('/api/ads?tag=home', session, fetcher, { allowUnsuccessful: true });
   const ip = encodeURIComponent(server.ip);
   const basic = await fetchIpPurePath(`/api/info/ip-basic/${ip}`, session, fetcher);
   const risk = await fetchIpPurePath(`/api/info/ip-risk/${ip}`, session, fetcher);

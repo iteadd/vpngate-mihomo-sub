@@ -8,7 +8,7 @@ Import VPN Gate volunteer relays that pass the residential-candidate filter into
 
 ## Residential IP filtering
 
-The generated subscription first queries each VPN Gate server IP through IPPure's web endpoints `/api/info/ip-basic/{ip}` and `/api/info/ip-risk/{ip}`. A server is accepted as residential only when `is_residential === true` and `risk_score < 40`. If IPPure fails, its challenge cannot be completed, fields are invalid, or the returned IP does not match, the generator falls back to HomeGuardian's hostname heuristic: it rejects `public-vpn` and accepts `vpn` followed by at least five digits or `vpnv` followed by digits. If neither method can classify the server, it is omitted from the residential subscription.
+The generated subscription first queries each VPN Gate server IP through IPPure's web endpoints `/api/info/ip-basic/{ip}` and `/api/info/ip-risk/{ip}`. A server is accepted as residential only when `data.asn.is_residential === true` and `risk_score < 40`. If IPPure fails, its challenge cannot be completed, fields are invalid, or the returned IP does not match, the generator falls back to HomeGuardian's hostname heuristic: it rejects `public-vpn` and accepts `vpn` followed by at least five digits or `vpnv` followed by digits. If neither method can classify the server, it is omitted from the residential subscription.
 
 This classifies the VPN Gate server IP, not a proven post-OpenVPN exit IP. IPPure's endpoints are web-internal and may change; the fallback prevents a temporary IPPure outage from producing an empty result.
 
