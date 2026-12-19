@@ -5,11 +5,11 @@ on:
     - cron: '23 */2 * * *'
   workflow_dispatch:
     inputs:
-      diagnose_ippure:
-        description: '只诊断 IPPure 出口/接口访问差异'
-        required: false
-        type: boolean
-        default: false
+          diagnose_ippure:
+            description: '只诊断 IPPure 出口/接口访问差异'
+            required: false
+            type: boolean
+            default: false
   push:
     branches: [main]
     paths:
@@ -41,10 +41,13 @@ jobs:
         if: ${{ inputs.diagnose_ippure }}
         run: node scripts/diagnose-ippure.mjs
       - name: Test
+        if: ${{ !inputs.diagnose_ippure }}
         run: npm test
       - name: Build residential snapshot
+        if: ${{ !inputs.diagnose_ippure }}
         run: node scripts/build-snapshot.mjs generated/snapshot.json
       - name: Commit snapshot
+        if: ${{ !inputs.diagnose_ippure }}
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
