@@ -24,6 +24,32 @@ test('IPPure failure falls back to HomeGuardian hostname heuristic', async () =>
   assert.equal(result.source, 'homeguardian-hostname-fallback');
 });
 
+test('IPPure tries the website alternate API host before HomeGuardian fallback', async () => {
+  const hosts = [];
+  let challenged = false;
+  const fetcher = async (url, options = {}) => {
+    const endpoint = String(url);
+    const host = new URL(endpoint).hostname;
+    hosts.push(host);
+    if (host === 'api.123169.xyz') return new Response('<html>forbidden</html>', { status: 403, headers: { 'content-type': 'text/html' } });
+    if (endpoint.includes('/api/ads?tag=home') && !challenged) {
+      challenged = true;
+      return new Response(JSON.stringify({ ok: false }), { headers: { 'x-k': 'fallback-key', 'x-t': String(Date.now()) } });
+    }
+    if (endpoint.includes('/api/ads?tag=home')) return Response.json({ ok: true, data: [] });
+    if (endpoint.includes('ip-basic')) return Response.json({ ok: true, data: { ip: '192.0.2.9', asn: { is_residential: true } } });
+    if (endpoint.includes('ip-risk')) return Response.json({ ok: true, data: { risk_score: 4 } });
+    throw new Error('unexpected URL');
+  };
+  const result = await classifyResidentialServer({ ip: '192.0.2.9', hostName: 'vpn123456' }, fetcher);
+  assert.equal(result.residential, true);
+  assert.equal(result.source, 'ippure');
+  assert.ok(hosts.includes('api.123169.xyz'));
+  assert.ok(hosts.includes('api.ippure.com'));
+  assert.ok(hosts.filter(host => host === 'api.ippure.com').length >= 4);
+});
+
+
 test('filter keeps IPPure result and fallback result together', async () => {
   const calls = [];
   const fetcher = async (url, options = {}) => {

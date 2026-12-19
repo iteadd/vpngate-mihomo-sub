@@ -1,4 +1,4 @@
-const IPPURE_BASE_URL = 'https://api.123169.xyz';
+const IPPURE_BASE_URLS = ['https://api.123169.xyz', 'https://api.ippure.com'];
 const IPPURE_MAX_ATTEMPTS = 3;
 const DEFAULT_CONCURRENCY = 4;
 const MAX_CONCURRENCY = 16;
@@ -16,7 +16,7 @@ async function hmacSha256Hex(keyText, message) {
 }
 
 async function fetchIpPurePath(path, session, fetcher, { allowUnsuccessful = false } = {}) {
-  const url = IPPURE_BASE_URL + path;
+  const url = `${session.baseURL}${path}`;
   for (let attempt = 0; attempt < IPPURE_MAX_ATTEMPTS; attempt++) {
     const headers = {
       accept: '*/*',
@@ -87,10 +87,18 @@ export function classifyIpPure(basic, risk, requestedIP) {
 }
 
 async function createIpPureSession(fetcher) {
-  const session = {};
-  await fetchIpPurePath('/api/ads?tag=home', session, fetcher, { allowUnsuccessful: true });
-  if (!session.key || !session.serverTime) throw new Error('IPPure did not issue an authentication challenge');
-  return session;
+  const failures = [];
+  for (const baseURL of IPPURE_BASE_URLS) {
+    const session = { baseURL };
+    try {
+      await fetchIpPurePath('/api/ads?tag=home', session, fetcher, { allowUnsuccessful: true });
+      if (!session.key || !session.serverTime) throw new Error('IPPure did not issue an authentication challenge');
+      return session;
+    } catch (error) {
+      failures.push(`${baseURL}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  throw new Error(failures.join('; '));
 }
 
 async function checkWithIpPure(server, fetcher, session) {

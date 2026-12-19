@@ -10,7 +10,7 @@
 
 生成订阅时，项目先查询 VPN Gate 记录中的节点 IP：
 
-1. 首选 IPPure 网页实际使用的指定 IP 接口 `/api/info/ip-basic/{ip}` 和 `/api/info/ip-risk/{ip}`。
+1. 首选 IPPure 网页实际使用的指定 IP 接口：依次尝试 `api.123169.xyz` 与 `api.ippure.com` 上的 `/api/info/ip-basic/{ip}` 和 `/api/info/ip-risk/{ip}`，初始化时复用网页同款认证挑战及 HMAC-SHA256 签名。
 2. 只有 `data.asn.is_residential === true` 且风险分 `risk_score < 40` 才认定为住宅 IP；风险分 40 或更高会排除。
 3. IPPure 请求失败、鉴权失败、字段缺失或响应 IP 不匹配时，回退到 `HomeGuardian` 的 hostname 规则：排除 `public-vpn`，接受 `vpn` 后接至少 5 位数字或 `vpnv` 后接数字的节点。
 4. 两种方法都不能判断时，该节点不进入住宅订阅。
