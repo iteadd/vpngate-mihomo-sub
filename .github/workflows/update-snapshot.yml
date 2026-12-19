@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '23 */2 * * *'
   workflow_dispatch:
+    inputs:
+      diagnose_ippure:
+        description: '只诊断 IPPure 出口/接口访问差异'
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -31,6 +37,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Compare IPPure access from this runner
+        if: ${{ inputs.diagnose_ippure }}
+        run: node scripts/diagnose-ippure.mjs
       - name: Test
         run: npm test
       - name: Build residential snapshot
