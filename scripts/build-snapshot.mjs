@@ -3,9 +3,13 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeSnapshot } from '../api.mjs';
 import { fetchServers } from '../vpngate.mjs';
+import { probeAllResidentialExits } from './openvpn-probe.mjs';
 
 export async function buildSnapshot({ load = fetchServers, output = 'generated/snapshot.json' } = {}) {
-  const snapshot = await makeSnapshot(await load(), { residentialOnly: true });
+  const snapshot = await makeSnapshot(await load(), {
+    residentialOnly: true,
+    filterResidentialServers: probeAllResidentialExits,
+  });
   if (!snapshot.subscription?.count) {
     throw new Error('没有筛选出可转换的住宅候选节点');
   }

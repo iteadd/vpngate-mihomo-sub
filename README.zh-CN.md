@@ -2,20 +2,20 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-把 VPN Gate 志愿者提供的公开节点作为 Mihomo 住宅候选订阅导入 Clash Verge Rev。项目优先用 IPPure 的指定 IP 接口判断住宅性和风险分；IPPure 不可用或返回无效数据时，回退到 HomeGuardian 使用的 hostname 启发式。设备会直接连接你选择的节点。你也可以在网页上筛选节点并下载原始 OpenVPN 配置。
+把 VPN Gate 志愿者提供的公开节点作为 Mihomo 住宅候选订阅导入 Clash Verge Rev。快照生成时会逐个启动 OpenVPN 隧道，再通过隧道查询 IPPure 的当前出口接口：隧道无法建立的节点直接丢弃；查询成功时按出口 IP 的住宅标记和风险分筛选；查询失败时才回退到 HomeGuardian 使用的 hostname 启发式。设备会直接连接你选择的节点。你也可以在网页上筛选节点并下载原始 OpenVPN 配置。
 
 [浏览节点](https://your-worker.workers.dev/?lang=zh-CN) · [下载订阅](https://your-worker.workers.dev/subscription.yaml) · [GitHub](https://github.com/iteadd/vpngate-mihomo-sub)
 
 ## 住宅 IP 筛选
 
-生成订阅时，项目先查询 VPN Gate 记录中的节点 IP：
+生成住宅快照时，项目会对 VPN Gate 返回的每个节点按顺序执行：
 
-1. 首选 IPPure 网页实际使用的指定 IP 接口：依次尝试 `api.123169.xyz` 与 `api.ippure.com` 上的 `/api/info/ip-basic/{ip}` 和 `/api/info/ip-risk/{ip}`，初始化时复用网页同款认证挑战及 HMAC-SHA256 签名。
-2. 只有 `data.asn.is_residential === true` 且风险分 `risk_score < 40` 才认定为住宅 IP；风险分 40 或更高会排除。
-3. IPPure 请求失败、鉴权失败、字段缺失或响应 IP 不匹配时，回退到 `HomeGuardian` 的 hostname 规则：排除 `public-vpn`，接受 `vpn` 后接至少 5 位数字或 `vpnv` 后接数字的节点。
-4. 两种方法都不能判断时，该节点不进入住宅订阅。
+1. 用节点自带的 `.ovpn` 配置启动 OpenVPN，并把默认出口路由导入隧道；隧道握手失败的节点直接丢弃，不会被 hostname 规则误收为住宅节点。
+2. 隧道建立后，请求 IPPure 的当前出口接口 `https://my.ippure.com/v1/info`。能取得有效响应即同时证明该隧道可访问外网；住宅标记为 `true` 且风险分低于 40 时才保留。
+3. 隧道已建立但 IPPure 请求失败、被拒绝或返回字段不完整时，回退到 `HomeGuardian` 的 hostname 规则：排除 `public-vpn`，接受 `vpn` 后接至少 5 位数字或 `vpnv` 后接数字的节点。
+4. 已经证明出口非住宅或风险分为 40 及以上时直接排除，不会用 hostname 规则覆盖 IPPure 的明确结果。
 
-这仍是节点服务器 IP 的分类，不能保证 VPN 隧道最终出口 IP 一定相同，也不能保证节点在线。IPPure 是网页内部 API，可能变化；回退规则保证定时任务不会因为 IPPure 暂时不可用而生成空订阅。
+探测是串行的，避免多个 OpenVPN 隧道同时改写默认路由。每个节点的总耗时包含隧道握手和 IPPure 查询；不再单独对节点 IP 做与 VPN 无关的预探测。
 
 ## GitHub Actions + Cloudflare Worker（免费 GitHub 账户）
 

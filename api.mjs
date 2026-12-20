@@ -36,7 +36,7 @@ export async function makeSnapshot({ fetchedAt, servers }, options = {}) {
     sourceCount: servers.length,
     residentialCount: options.residentialOnly ? checked.length : undefined,
     ippureCount: options.residentialOnly
-      ? checked.filter(server => server.residentialCheck?.source === 'ippure').length : undefined,
+      ? checked.filter(server => server.residentialCheck?.source?.startsWith('ippure')).length : undefined,
     fallbackCount: options.residentialOnly
       ? checked.filter(server => server.residentialCheck?.source === 'homeguardian-hostname-fallback').length : undefined,
     servers: checked,

@@ -2,15 +2,20 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-Import VPN Gate volunteer relays that pass the residential-candidate filter into Clash Verge Rev as a Mihomo subscription. IPPure is tried first for residence and risk classification; if its web API fails or returns invalid data, the HomeGuardian hostname heuristic is used. Your device connects directly to the selected volunteer relay.
+Import VPN Gate volunteer relays that pass the residential-candidate filter into Clash Verge Rev as a Mihomo subscription. While building each snapshot, the job starts an OpenVPN tunnel for every relay and queries IPPure's current-egress endpoint through that tunnel. A relay whose tunnel cannot be established is dropped; successful IPPure responses classify the tunnel's actual exit IP; only an IPPure lookup failure falls back to HomeGuardian's hostname heuristic. Your device connects directly to the selected volunteer relay.
 
 [Browse relays](https://your-worker.workers.dev/) · [Download subscription](https://your-worker.workers.dev/subscription.yaml) · [GitHub](https://github.com/iteadd/vpngate-mihomo-sub)
 
 ## Residential IP filtering
 
-The generated subscription first queries VPN Gate server IPs using the specified-IP endpoints used by IPPure's website: `/api/info/ip-basic/{ip}` and `/api/info/ip-risk/{ip}`. It tries both `api.123169.xyz` and `api.ippure.com`, initializing the website's challenge and HMAC-SHA256 signing flow once per batch. A server is accepted as residential only when `data.asn.is_residential === true` and `risk_score < 40`. If IPPure fails, its challenge cannot be completed, fields are invalid, or the returned IP does not match, the generator falls back to HomeGuardian's hostname heuristic: it rejects `public-vpn` and accepts `vpn` followed by at least five digits or `vpnv` followed by digits. If neither method can classify the server, it is omitted from the residential subscription.
+For every VPN Gate relay, snapshot generation:
 
-This classifies the VPN Gate server IP, not a proven post-OpenVPN exit IP. IPPure's endpoints are web-internal and may change; the fallback prevents a temporary IPPure outage from producing an empty result.
+1. Starts OpenVPN from the relay's `.ovpn` profile and routes the default egress through the tunnel. A tunnel-handshake failure drops that relay; hostname rules cannot make a disconnected relay pass.
+2. After the tunnel is ready, requests IPPure's current-egress endpoint, `https://my.ippure.com/v1/info`. A valid response also confirms that the tunnel can reach the public Internet. The relay is retained only when the egress is marked residential and its risk score is below 40.
+3. If the tunnel is established but IPPure fails, is blocked, or returns incomplete fields, the job falls back to HomeGuardian's hostname heuristic: it rejects `public-vpn` and accepts `vpn` followed by at least five digits or `vpnv` followed by digits.
+4. An explicit IPPure non-residential result or a risk score of 40 or higher is dropped and never overridden by hostname heuristics.
+
+Probes run sequentially so concurrent OpenVPN tunnels cannot compete over the default route. Per-relay elapsed time includes tunnel establishment and the IPPure request; there is no separate connectivity probe outside the VPN.
 
 ## GitHub Actions + Cloudflare Worker without GitHub Pages
 

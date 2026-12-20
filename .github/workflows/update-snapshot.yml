@@ -5,11 +5,11 @@ on:
     - cron: '23 */2 * * *'
   workflow_dispatch:
     inputs:
-          diagnose_ippure:
-            description: '只诊断 IPPure 出口/接口访问差异'
-            required: false
-            type: boolean
-            default: false
+      diagnose_ippure:
+        description: '只诊断 IPPure 出口/接口访问差异'
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -18,6 +18,7 @@ on:
       - 'public/subscription.mjs'
       - 'residential.mjs'
       - 'scripts/build-snapshot.mjs'
+      - 'scripts/openvpn-probe.mjs'
       - 'package.json'
       - '.github/workflows/update-snapshot.yml'
 
@@ -31,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,6 +44,13 @@ jobs:
       - name: Test
         if: ${{ !inputs.diagnose_ippure }}
         run: npm test
+      - name: Install OpenVPN probe client
+        if: ${{ !inputs.diagnose_ippure }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes openvpn
+          sudo modprobe tun || true
+          test -c /dev/net/tun
       - name: Build residential snapshot
         if: ${{ !inputs.diagnose_ippure }}
         run: node scripts/build-snapshot.mjs generated/snapshot.json
