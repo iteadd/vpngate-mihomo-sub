@@ -29,7 +29,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     const snapshot = await buildSnapshot({ output: process.argv[2] || 'generated/snapshot.json' });
     console.log(`已生成住宅订阅：${snapshot.subscription.count} 个节点（源列表 ${snapshot.data.sourceCount} 条）`);
-    console.log(`IPPure：${snapshot.data.ippureCount || 0}，HomeGuardian 回退：${snapshot.data.fallbackCount || 0}`);
+    console.log(`IPPure 住宅出口：${snapshot.data.ippureCount || 0}；IPPure 查询失败或隧道不通的节点已丢弃`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

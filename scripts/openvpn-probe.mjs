@@ -3,7 +3,6 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodeProfile, validateServer } from '../public/subscription.mjs';
-import { classifyHomeGuardianHost } from '../residential.mjs';
 
 const OPENVPN_CONNECT_TIMEOUT_MS = 25_000;
 const IPPURE_TIMEOUT_MS = 12_000;
@@ -117,18 +116,10 @@ export async function probeResidentialExit(server, {
       vpnGateServerIP: server.ip,
     };
   } catch (error) {
-    if (tunnelReady && child?.exitCode == null && child?.signalCode == null) {
-      return {
-        residential: classifyHomeGuardianHost(server.hostName),
-        source: 'homeguardian-hostname-fallback',
-        reason: error instanceof Error ? error.message : String(error),
-        elapsedMs: Date.now() - started,
-        vpnGateServerIP: server.ip,
-      };
-    }
+    const tunnelRunning = tunnelReady && child?.exitCode == null && child?.signalCode == null;
     return {
       residential: false,
-      source: 'openvpn-probe-failed',
+      source: tunnelRunning ? 'ippure-probe-failed' : 'openvpn-probe-failed',
       reason: error instanceof Error ? error.message : String(error),
       elapsedMs: Date.now() - started,
       vpnGateServerIP: server.ip,

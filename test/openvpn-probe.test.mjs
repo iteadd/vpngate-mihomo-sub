@@ -102,11 +102,13 @@ test('drops a failed VPN tunnel without querying IPPure or applying hostname fal
   assert.equal(calls.removed.length, 1);
 });
 
-test('uses the HomeGuardian hostname fallback only when the established tunnel cannot query IPPure', async () => {
-  const { dependencies } = createHarness({ fetchError: new Error('IPPure unavailable') });
-  const result = await probeResidentialExit({ ...server, hostName: 'vpn123456' }, dependencies);
-  assert.equal(result.residential, true);
-  assert.equal(result.source, 'homeguardian-hostname-fallback');
+test('drops the relay when IPPure fails instead of falling back to a matching hostname', async () => {
+  for (const message of ['IPPure unavailable', 'IPPure exit check timeout']) {
+    const { dependencies } = createHarness({ fetchError: new Error(message) });
+    const result = await probeResidentialExit({ ...server, hostName: 'vpn123456' }, dependencies);
+    assert.equal(result.residential, false, message);
+    assert.equal(result.source, 'ippure-probe-failed', message);
+  }
 });
 
 test('drops the relay if its tunnel exits while the IPPure request is in flight', async () => {
