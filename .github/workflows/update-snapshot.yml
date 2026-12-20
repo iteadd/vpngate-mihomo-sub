@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -64,5 +66,29 @@ jobs:
             echo 'No snapshot changes.'
           else
             git commit -m 'chore: update residential VPN Gate snapshot'
-            git push
+
+            # 探测期间 main 可能已有新提交，先变基再推送；竞态时有限重试，不强推。
+            for attempt in 1 2 3 4 5; do
+              if git fetch --prune origin main; then
+                if ! git rebase origin/main; then
+                  git rebase --abort || true
+                  echo '快照变基冲突，已中止；不会覆盖远端更改。' >&2
+                  exit 1
+                fi
+
+                if git push origin HEAD:main; then
+                  echo "快照已在第 ${attempt} 次尝试推送成功。"
+                  exit 0
+                fi
+              fi
+
+              if [[ "${attempt}" != 5 ]]; then
+                delay=$((attempt * 5))
+                echo "远端竞争或临时网络错误；${delay} 秒后重试。"
+                sleep "${delay}"
+              fi
+            done
+
+            echo '尝试 5 次后仍无法推送快照。' >&2
+            exit 1
           fi
