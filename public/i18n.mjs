@@ -13,6 +13,9 @@ const messages = {
     fastest: 'Highest speed first', mostSessions: 'Most sessions first', longestUptime: 'Longest uptime first',
     export: 'Export Mihomo YAML', selectAll: 'Select all matching servers', country: 'Country / region', host: 'Host / IP',
     score: 'Score', ping: 'Latency', speed: 'Speed', sessions: 'Sessions', config: 'Config', close: 'Close',
+    source: 'Source', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'IPPure identified this as a residential IP with a risk score below 40.',
+    hostnameSourceHint: 'IPPure was unavailable. Classified by HomeGuardian hostname rules, not confirmed by IPPure.',
     details: 'Server details', format: 'Export format', preview: 'Configuration preview', edit: 'Edit Mihomo YAML',
     copyConfig: 'Copy config', download: 'Download {ext}', view: 'View', selectServer: 'Select {ip}', viewServer: 'View config for {ip}',
     unknown: 'Unknown', loading: 'Loading servers…', noMatch: 'No matching servers. Try another search or filter.',
@@ -37,6 +40,9 @@ const messages = {
     mostSessions: '在线会话从多到少', longestUptime: '运行时间从长到短', export: '导出 Mihomo YAML',
     selectAll: '选择全部筛选结果', country: '国家 / 地区', host: '主机 / IP', score: '评分', ping: '延迟', speed: '速度',
     sessions: '在线会话', config: '配置', close: '关闭', details: '节点详情', format: '导出格式', preview: '配置预览',
+    source: '来源', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'IPPure 判定为住宅 IP，且风险分低于 40。',
+    hostnameSourceHint: 'IPPure 查询不可用，按 HomeGuardian 主机名规则推断；未经 IPPure 确认。',
     edit: '编辑 Mihomo YAML', copyConfig: '复制配置', download: '下载 {ext}', view: '查看', selectServer: '选择 {ip}',
     viewServer: '查看 {ip} 的配置', unknown: '未知', loading: '正在获取节点…', noMatch: '没有匹配的节点，请调整筛选条件。',
     none: '暂无节点。', updated: '更新于 {time}', loadError: '节点列表获取失败。', retry: '点击「刷新列表」重试。',
@@ -59,6 +65,9 @@ const messages = {
     fastest: '速度が速い順', mostSessions: 'セッション数が多い順', longestUptime: '稼働時間が長い順', export: 'Mihomo YAML をエクスポート',
     selectAll: '絞り込み結果のサーバーをすべて選択', country: '国・地域', host: 'ホスト / IP', score: 'スコア', ping: '遅延', speed: '速度',
     sessions: 'セッション数', config: '設定', close: '閉じる', details: 'サーバーの詳細', format: 'エクスポート形式',
+    source: '判定元', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'IPPure による住宅 IP 判定で、リスクスコアは 40 未満です。',
+    hostnameSourceHint: 'IPPure を利用できなかったため、HomeGuardian のホスト名ルールで推定しています。IPPure では未確認です。',
     preview: '設定のプレビュー', edit: 'Mihomo YAML を編集', copyConfig: '設定をコピー', download: '{ext} をダウンロード',
     view: '表示', selectServer: '{ip} を選択', viewServer: '{ip} の設定を表示', unknown: '不明', loading: 'サーバー一覧を読み込み中…',
     noMatch: '一致するサーバーがありません。検索語や絞り込み条件を変更してください。', none: '利用可能なサーバーがありません。',
@@ -83,6 +92,9 @@ const messages = {
     fastest: '속도 빠른 순', mostSessions: '세션 많은 순', longestUptime: '가동 시간 긴 순', export: 'Mihomo YAML 내보내기',
     selectAll: '검색 결과의 서버 모두 선택', country: '국가 / 지역', host: '호스트 / IP', score: '점수', ping: '지연 시간',
     speed: '속도', sessions: '세션 수', config: '설정', close: '닫기', details: '서버 세부 정보', format: '내보내기 형식',
+    source: '판별 출처', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'IPPure가 주거용 IP로 판별했으며 위험 점수가 40 미만입니다.',
+    hostnameSourceHint: 'IPPure를 사용할 수 없어 HomeGuardian 호스트 이름 규칙으로 추정했습니다. IPPure의 확인을 받지 않았습니다.',
     preview: '설정 미리보기', edit: 'Mihomo YAML 편집', copyConfig: '설정 복사', download: '{ext} 다운로드',
     view: '보기', selectServer: '{ip} 선택', viewServer: '{ip} 설정 보기', unknown: '알 수 없음', loading: '서버 목록을 불러오는 중…',
     noMatch: '조건에 맞는 서버가 없습니다. 검색어나 필터를 바꿔 보세요.', none: '이용할 수 있는 서버가 없습니다.',
@@ -107,6 +119,9 @@ const messages = {
     fastest: 'Mayor velocidad', mostSessions: 'Más sesiones', longestUptime: 'Mayor tiempo activo', export: 'Exportar YAML de Mihomo',
     selectAll: 'Seleccionar los servidores del filtro', country: 'País / región', host: 'Host / IP', score: 'Puntuación', ping: 'Latencia',
     speed: 'Velocidad', sessions: 'Sesiones', config: 'Configuración', close: 'Cerrar', details: 'Detalles del servidor',
+    source: 'Origen', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'IPPure identificó una IP residencial con una puntuación de riesgo inferior a 40.',
+    hostnameSourceHint: 'IPPure no estaba disponible. Clasificado por las reglas de nombre de host de HomeGuardian, sin confirmación de IPPure.',
     format: 'Formato de exportación', preview: 'Vista previa de la configuración', edit: 'Editar YAML de Mihomo',
     copyConfig: 'Copiar configuración', download: 'Descargar {ext}', view: 'Ver', selectServer: 'Seleccionar {ip}', viewServer: 'Ver configuración de {ip}',
     unknown: 'Desconocido', loading: 'Cargando servidores…', noMatch: 'No hay coincidencias. Prueba con otra búsqueda o filtro.',
@@ -131,6 +146,9 @@ const messages = {
     fastest: 'सबसे तेज़ पहले', mostSessions: 'सबसे अधिक सत्र पहले', longestUptime: 'सबसे लंबा अपटाइम पहले', export: 'Mihomo YAML एक्सपोर्ट करें',
     selectAll: 'फ़िल्टर से मिले सभी सर्वर चुनें', country: 'देश / क्षेत्र', host: 'होस्ट / IP', score: 'स्कोर', ping: 'विलंब', speed: 'गति',
     sessions: 'सत्र', config: 'कॉन्फ़िगरेशन', close: 'बंद करें', details: 'सर्वर का विवरण', format: 'एक्सपोर्ट फ़ॉर्मैट',
+    source: 'स्रोत', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'IPPure ने इसे आवासीय IP माना है और जोखिम स्कोर 40 से कम है।',
+    hostnameSourceHint: 'IPPure उपलब्ध नहीं था। HomeGuardian के होस्टनाम नियमों से अनुमान लगाया गया है; IPPure से पुष्टि नहीं हुई है।',
     preview: 'कॉन्फ़िगरेशन का पूर्वावलोकन', edit: 'Mihomo YAML संपादित करें', copyConfig: 'कॉन्फ़िगरेशन कॉपी करें', download: '{ext} डाउनलोड करें',
     view: 'देखें', selectServer: '{ip} चुनें', viewServer: '{ip} का कॉन्फ़िगरेशन देखें', unknown: 'अज्ञात', loading: 'सर्वर लोड हो रहे हैं…',
     noMatch: 'कोई सर्वर नहीं मिला। खोज या फ़िल्टर बदलें।', none: 'कोई सर्वर उपलब्ध नहीं है।', updated: 'अपडेट का समय {time}',
@@ -154,6 +172,9 @@ const messages = {
     fastest: 'الأسرع أولًا', mostSessions: 'الأكثر جلسات أولًا', longestUptime: 'الأطول تشغيلًا أولًا', export: 'تصدير ملف Mihomo YAML',
     selectAll: 'تحديد كل الخوادم المطابقة', country: 'البلد / المنطقة', host: 'المضيف / IP', score: 'التقييم', ping: 'زمن الاستجابة',
     speed: 'السرعة', sessions: 'الجلسات', config: 'الإعدادات', close: 'إغلاق', details: 'تفاصيل الخادم', format: 'صيغة التصدير',
+    source: 'المصدر', ippureSource: 'IPPure', hostnameSource: 'hostname',
+    ippureSourceHint: 'صنّف IPPure العنوان على أنه سكني بدرجة مخاطر أقل من 40.',
+    hostnameSourceHint: 'تعذّر استخدام IPPure. التصنيف تقديري حسب قواعد اسم المضيف في HomeGuardian، ولم يؤكده IPPure.',
     preview: 'معاينة الإعدادات', edit: 'تعديل ملف Mihomo YAML', copyConfig: 'نسخ الإعدادات', download: 'تنزيل {ext}',
     view: 'عرض', selectServer: 'تحديد {ip}', viewServer: 'عرض إعدادات {ip}', unknown: 'غير معروف', loading: 'جارٍ تحميل الخوادم…',
     noMatch: 'لا توجد خوادم مطابقة. غيّر البحث أو عوامل التصفية.', none: 'لا توجد خوادم متاحة.', updated: 'آخر تحديث {time}',
@@ -167,6 +188,24 @@ const messages = {
 
 export function isLocale(value) {
   return Object.hasOwn(messages, value);
+}
+
+export function resolveLocale(query, saved) {
+  return isLocale(query) ? query : isLocale(saved) ? saved : 'zh-CN';
+}
+
+export function sourceLabel(source) {
+  if (source === 'ippure' || source === 'ippure-openvpn-egress') return 'ippure';
+  if (source === 'homeguardian-hostname-fallback') return 'hostname';
+  return 'unknown';
+}
+
+export function subscriptionURL(currentURL) {
+  const page = new URL(currentURL);
+  const target = new URL('./subscription.yaml', page);
+  const uuid = page.searchParams.get('uuid');
+  if (uuid) target.searchParams.set('uuid', uuid);
+  return target.href;
 }
 
 export function translate(locale, key, values = {}) {

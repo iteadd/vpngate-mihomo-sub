@@ -1,13 +1,13 @@
 import { buildProxyList, decodeProfile } from './subscription.mjs';
 
-import { isLocale, localizeWarning, translate } from './i18n.mjs';
+import { localizeWarning, resolveLocale, sourceLabel, subscriptionURL, translate } from './i18n.mjs';
 
 const el = id => document.getElementById(id);
 const preferenceKey = 'vpngate-mihomo-sub.language';
 const queryLocale = new URL(location.href).searchParams.get('lang');
 let savedLocale;
 try { savedLocale = localStorage.getItem(preferenceKey); } catch { /* Storage can be disabled. */ }
-const locale = isLocale(queryLocale) ? queryLocale : isLocale(savedLocale) ? savedLocale : 'en';
+const locale = resolveLocale(queryLocale, savedLocale);
 const t = (key, values) => translate(locale, key, values);
 const regions = new Intl.DisplayNames(locale, { type: 'region', style: 'short', fallback: 'none' });
 const numbers = new Intl.NumberFormat(locale);
@@ -72,6 +72,21 @@ function nodeRow(server) {
   const host = document.createElement('small');
   host.textContent = [server.hostName, server.transport].filter(Boolean).join(' · ');
   row.insertCell().append(ip, host);
+
+  const source = row.insertCell();
+  source.className = 'source';
+  switch (sourceLabel(server.residentialCheck?.source)) {
+    case 'ippure':
+      source.textContent = t('ippureSource');
+      source.title = t('ippureSourceHint');
+      break;
+    case 'hostname':
+      source.textContent = t('hostnameSource');
+      source.title = t('hostnameSourceHint');
+      break;
+    default:
+      source.textContent = t('unknown');
+  }
 
   for (const [className, text] of [
     ['score', numbers.format(server.score)],
@@ -295,9 +310,9 @@ function applyLocale() {
   el('guideLink').href = './docs/images/' + locale + '-guide.png';
   el('guideImage').src = el('guideLink').href;
   el('language').value = locale;
-  if (locale !== 'en') {
-    el('readmeLink').href = 'https://github.com/webLiang/vpngate-mihomo-sub/blob/main/README.' + locale + '.md';
-  }
+  el('readmeLink').href = locale === 'en'
+    ? 'https://github.com/webLiang/vpngate-mihomo-sub#readme'
+    : 'https://github.com/webLiang/vpngate-mihomo-sub/blob/main/README.' + locale + '.md';
 }
 
 applyLocale();
@@ -308,7 +323,9 @@ el('language').onchange = event => {
   url.searchParams.set('lang', chosen);
   location.assign(url);
 };
-el('subscriptionLink').textContent = el('subscriptionLink').href;
+const subscriptionLink = el('subscriptionLink');
+subscriptionLink.href = subscriptionURL(location.href);
+subscriptionLink.textContent = subscriptionLink.href;
 el('copySubscriptionBtn').onclick = () => copy(el('subscriptionLink').href, false);
 el('refreshBtn').onclick = () => loadServers(true);
 el('searchInput').oninput = render;

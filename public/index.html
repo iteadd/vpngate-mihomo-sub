@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>VPN Gate · Server browser</title>
+  <title>VPN Gate · 节点浏览器</title>
   <link rel="canonical" href="https://webliang.github.io/vpngate-mihomo-sub/">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
@@ -13,13 +13,13 @@
 <body>
   <header class="topbar">
     <div class="wrap header-content">
-      <h1><span class="mark" aria-hidden="true"></span>VPN Gate <span data-i18n="browser">Server browser</span></h1>
+      <h1><span class="mark" aria-hidden="true"></span>VPN Gate <span data-i18n="browser">节点浏览器</span></h1>
       <nav class="site-links">
-        <a id="readmeLink" href="https://github.com/webLiang/vpngate-mihomo-sub#readme" data-i18n="readme">Readme</a>
+        <a id="readmeLink" href="https://github.com/webLiang/vpngate-mihomo-sub/blob/main/README.zh-CN.md" data-i18n="readme">使用文档</a>
         <a href="https://github.com/webLiang/vpngate-mihomo-sub">GitHub</a>
         <a href="https://www.vpngate.net/en/">VPN Gate ↗</a>
-        <select id="language" aria-label="Language" data-label="language">
-          <option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option>
+        <select id="language" aria-label="语言" data-label="language">
+          <option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN" selected>简体中文</option>
           <option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option>
           <option value="es" lang="es">Español</option><option value="hi" lang="hi">हिन्दी</option>
           <option value="ar" lang="ar" dir="rtl">العربية</option>
@@ -30,46 +30,46 @@
   <main class="wrap">
     <section class="subscription" aria-labelledby="subscription-heading">
       <div>
-        <h2 id="subscription-heading" data-i18n="subscription">Mihomo subscription</h2>
-        <p data-i18n="intro">Import this URL in Clash Verge Rev to receive updated servers and routing rules.</p>
+        <h2 id="subscription-heading" data-i18n="subscription">Mihomo 订阅</h2>
+        <p data-i18n="intro">在 Clash Verge Rev 中导入此地址，获取最新节点和分流规则。</p>
       </div>
       <div class="address">
         <a id="subscriptionLink" href="./subscription.yaml" dir="ltr">subscription.yaml</a>
-        <button class="primary" id="copySubscriptionBtn" data-i18n="copyURL">Copy URL</button>
+        <button class="primary" id="copySubscriptionBtn" data-i18n="copyURL">复制地址</button>
       </div>
       <details class="guide">
-        <summary data-i18n="guide">How to use this subscription</summary>
+        <summary data-i18n="guide">如何使用订阅</summary>
         <ol>
-          <li><a href="https://github.com/clash-verge-rev/clash-verge-rev/releases/latest" data-i18n="install">Download and install Clash Verge Rev.</a></li>
-          <li data-i18n="importStep">Copy the URL above. In Profiles, paste it into the subscription URL field, then select Import.</li>
-          <li data-i18n="activate">Activate the profile, switch to Rule mode and choose a server in Proxies → VPNGate-Test.</li>
+          <li><a href="https://github.com/clash-verge-rev/clash-verge-rev/releases/latest" data-i18n="install">下载并安装 Clash Verge Rev。</a></li>
+          <li data-i18n="importStep">复制上方地址，打开「订阅」，粘贴到订阅链接输入框后点击「导入」。</li>
+          <li data-i18n="activate">启用新配置，切换到「规则」模式，在「代理 → VPNGate-Test」里选一个节点。</li>
         </ol>
-        <p data-i18n="automaticGroups">In VPNGate-Test, choose VPNGate-Auto to favor low latency or VPNGate-Fallback to use the first available server in list order. Either option can change your exit country.</p>
-        <p data-i18n="systemProxy">Turn on System Proxy for browsers that use system proxy settings. Global mode has its own selector. Choose VPNGate-Test inside GLOBAL to use the selection you made above.</p>
-        <a id="guideLink" href="./docs/images/en-guide.png">
-          <img id="guideImage" loading="lazy" alt="Illustrated subscription setup guide">
+        <p data-i18n="automaticGroups">在 VPNGate-Test 里也可以选 VPNGate-Auto，优先使用延迟较低的节点，或选 VPNGate-Fallback，按列表顺序使用第一个可用节点。自动切换时，出口国家或地区可能改变。</p>
+        <p data-i18n="systemProxy">使用系统代理设置的浏览器需要开启「系统代理」。若切到「全局」模式，还要在独立的 GLOBAL 策略组里选择 VPNGate-Test，才能沿用上面的选择。</p>
+        <a id="guideLink" href="./docs/images/zh-CN-guide.png">
+          <img id="guideImage" loading="lazy" alt="订阅导入步骤图解">
         </a>
       </details>
     </section>
     <section aria-labelledby="nodes-heading">
       <div class="section-head">
-        <h2 id="nodes-heading"><span data-i18n="nodes">Public servers</span> <span id="countBadge"></span></h2>
+        <h2 id="nodes-heading"><span data-i18n="nodes">公共节点</span> <span id="countBadge"></span></h2>
         <div class="refresh">
           <span id="statusText" role="status"></span>
-          <button id="refreshBtn" data-i18n="refresh">Refresh list</button>
+          <button id="refreshBtn" data-i18n="refresh">刷新列表</button>
         </div>
       </div>
       <div class="toolbar">
-        <input type="search" id="searchInput" data-label="search" placeholder="Search by host, IP, country or operator">
-        <select id="countrySelect" data-label="countryFilter"><option value="" data-i18n="allCountries">All countries and regions</option></select>
+        <input type="search" id="searchInput" data-label="search" placeholder="搜索主机、IP、国家或运营者">
+        <select id="countrySelect" data-label="countryFilter"><option value="" data-i18n="allCountries">全部国家和地区</option></select>
         <select id="sortSelect" data-label="sort">
-          <option value="score" data-i18n="highestScore">Highest score first</option>
-          <option value="ping" data-i18n="lowestLatency">Lowest latency first</option>
-          <option value="speed" data-i18n="fastest">Highest speed first</option>
-          <option value="numSessions" data-i18n="mostSessions">Most sessions first</option>
-          <option value="uptime" data-i18n="longestUptime">Longest uptime first</option>
+          <option value="score" data-i18n="highestScore">评分从高到低</option>
+          <option value="ping" data-i18n="lowestLatency">延迟从低到高</option>
+          <option value="speed" data-i18n="fastest">速度从高到低</option>
+          <option value="numSessions" data-i18n="mostSessions">在线会话从多到少</option>
+          <option value="uptime" data-i18n="longestUptime">运行时间从长到短</option>
         </select>
-        <button id="bulkExportBtn" disabled data-i18n="export">Export Mihomo YAML</button>
+        <button id="bulkExportBtn" disabled data-i18n="export">导出 Mihomo YAML</button>
       </div>
       <p id="banner" class="warning" role="alert" hidden></p>
       <div class="table-frame">
@@ -77,23 +77,23 @@
           <thead>
             <tr>
               <th><input type="checkbox" id="selectAllCheckbox" data-label="selectAll" disabled></th>
-              <th data-i18n="country">Country / region</th><th data-i18n="host">Host / IP</th><th class="score" data-i18n="score">Score</th>
-              <th class="ping" data-i18n="ping">Latency</th><th class="speed" data-i18n="speed">Speed</th><th class="sessions" data-i18n="sessions">Sessions</th><th data-i18n="config">Config</th>
+              <th data-i18n="country">国家 / 地区</th><th data-i18n="host">主机 / IP</th><th class="source" data-i18n="source">来源</th><th class="score" data-i18n="score">评分</th>
+              <th class="ping" data-i18n="ping">延迟</th><th class="speed" data-i18n="speed">速度</th><th class="sessions" data-i18n="sessions">在线会话</th><th data-i18n="config">配置</th>
             </tr>
           </thead>
           <tbody id="list"></tbody>
         </table>
-        <p id="emptyState" role="status">Loading servers…</p>
+        <p id="emptyState" role="status">正在获取节点…</p>
       </div>
     </section>
   </main>
   <dialog id="configDialog" aria-labelledby="configTitle">
     <header class="dialog-header">
-      <div><h2 id="configTitle" data-i18n="config">Config</h2><p id="configSub" dir="auto"></p></div>
-      <button id="closeDialog" data-i18n="close">Close</button>
+      <div><h2 id="configTitle" data-i18n="config">配置</h2><p id="configSub" dir="auto"></p></div>
+      <button id="closeDialog" data-i18n="close">关闭</button>
     </header>
     <div class="dialog-body">
-      <details id="nodeDetails"><summary data-i18n="details">Server details</summary><dl id="detailsList"></dl></details>
+      <details id="nodeDetails"><summary data-i18n="details">节点详情</summary><dl id="detailsList"></dl></details>
       <div id="formats" class="formats" role="group" data-label="format">
         <button id="showOvpn" aria-pressed="true">OpenVPN</button>
         <button id="showYaml" aria-pressed="false">Mihomo YAML</button>
@@ -102,8 +102,8 @@
       <textarea id="configText" data-label="preview" dir="ltr" readonly spellcheck="false"></textarea>
       <div class="dialog-actions">
         <span id="dialogStatus" role="status"></span>
-        <button id="copyConfig" data-i18n="copyConfig">Copy config</button>
-        <button class="primary" id="downloadConfig">Download</button>
+        <button id="copyConfig" data-i18n="copyConfig">复制配置</button>
+        <button class="primary" id="downloadConfig">下载</button>
       </div>
     </div>
   </dialog>

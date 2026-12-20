@@ -112,7 +112,7 @@ GitHub Actions only updates the residential snapshot. Cloudflare's native GitHub
 1. In GitHub **Settings → Actions → General → Workflow permissions**, enable **Read and write permissions** so the snapshot workflow can commit `generated/snapshot.json`.
 2. In Cloudflare Dashboard, choose **Workers & Pages → Create application → Connect to Git**, authorize the Cloudflare GitHub App for this repository, and select the repository and `main` branch.
 3. In Workers Builds, set build command to `npm test` and deploy command to `npx wrangler@4 deploy`. The repository's `wrangler.toml` runs a build script that bundles the checked-out `generated/snapshot.json` into the Worker assets. Cloudflare only needs to check out the connected repository; do not set `SNAPSHOT_URL` or Cloudflare API-token secrets.
-4. The GitHub Actions snapshot workflow writes back to that same repository, so no extra Worker variable is needed.
+4. The snapshot workflow writes back to that same repository, so the Worker receives the same snapshot on deployment. No extra variable is needed. To restrict access, add a Cloudflare Worker **Secret** named `UUID` under **Settings → Variables and Secrets**. After it is configured, the first browser visit must use `https://your-worker-domain/?uuid=your-uuid`; after validation, the browser uses a secure cookie for page assets for seven days. The Clash subscription URL must also include `https://your-worker-domain/subscription.yaml?uuid=your-uuid`. If `UUID` is not configured, the site remains public and behaves as before.
 
 ### First deployment
 

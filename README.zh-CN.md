@@ -26,7 +26,7 @@
 1. GitHub 仓库 **Settings → Actions → General → Workflow permissions**，启用 **Read and write permissions**，允许 Actions 提交 `generated/snapshot.json`。
 2. Cloudflare Dashboard 选择 **Workers & Pages → Create application → Connect to Git**，授权 Cloudflare GitHub App 访问你的仓库，选择该仓库的 `main` 分支。
 3. Workers Builds 设置：Build command 填 `npm test`；Deploy command 填 `npx wrangler@4 deploy`。仓库中的 `wrangler.toml` 会调用构建脚本，把当前 checkout 里的 `generated/snapshot.json` 一起复制进 Worker 静态资源目录。部署过程中 Cloudflare 只需把这个仓库 checkout 出来，不需要配置 `SNAPSHOT_URL` 或 Cloudflare API 凭据。
-4. 住宅快照由 GitHub Actions 写回你连接的同一个仓库；不需要在 Worker 设置额外变量。
+4. 住宅快照由 GitHub Actions 写回你连接的同一个仓库；`UUID` 是可选的 Worker 访问控制变量，未配置时网站保持公开。
 
 ### 首次部署
 
@@ -113,7 +113,7 @@ node local.mjs
 1. 在 GitHub 仓库 **Settings → Actions → General → Workflow permissions** 中允许工作流写入仓库内容（`Read and write permissions`），这样快照工作流才能提交 `generated/snapshot.json`。
 2. 在 Cloudflare Dashboard 中选择 **Workers & Pages → Create application → Connect to Git**，连接 GitHub 并选择此仓库和 `main` 分支。授权 Cloudflare GitHub App 访问该仓库即可，不需要 API Token Secret。
 3. 配置 Workers Builds：构建命令设为 `npm test`，部署命令设为 `npx wrangler@4 deploy`。仓库 `wrangler.toml` 会调用构建脚本，把本次 checkout 中的 `generated/snapshot.json` 复制进 Worker 静态资源。Cloudflare 只需 checkout 已连接的仓库，不需要设置 `SNAPSHOT_URL` 或 Cloudflare API 凭据。
-4. 快照工作流提交到同一个仓库，因此 Worker 会随该仓库部署拿到同一份快照；无需额外变量。
+4. 快照工作流提交到同一个仓库，因此 Worker 会随该仓库部署拿到同一份快照；无需额外变量。若需要限制网页访问，可在 Cloudflare Worker 的 **Settings → Variables and Secrets** 中新增名为 `UUID` 的 Secret（值为你自定义的 UUID）。配置后，首次访问必须使用 `https://你的Worker域名/?uuid=你的UUID`；通过校验后浏览器会在 7 天内使用安全 Cookie 加载页面资源。Clash 订阅地址也要写成 `https://你的Worker域名/subscription.yaml?uuid=你的UUID`。不配置 `UUID` 时，网站保持公开，行为与原来相同。
 
 ### 首次运行
 
