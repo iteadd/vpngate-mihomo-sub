@@ -4,8 +4,8 @@ import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { probeAllResidentialExits, probeResidentialExit } from '../scripts/openvpn-probe.mjs';
 
-function createHarness({ tunnelReady = true, info, fetchError, tunnelDropsDuringLookup = false } = {}) {
-  const calls = { spawn: [], fetch: [], written: [], removed: [], child: null };
+function createHarness({ tunnelReady = true, info, fetchError, tunnelDropsDuringLookup = false, connectivityAvailable = false, connectivityStatus = 200, ippureResponse } = {}) {
+  const calls = { spawn: [], fetch: [], connectivity: [], written: [], removed: [], child: null };
   const spawnProcess = (command, args, options) => {
     calls.spawn.push({ command, args, options });
     const child = new EventEmitter();
@@ -25,13 +25,19 @@ function createHarness({ tunnelReady = true, info, fetchError, tunnelDropsDuring
     return child;
   };
   const fetcher = async (url, options) => {
-    calls.fetch.push({ url, options });
-    if (tunnelDropsDuringLookup) {
-      calls.child.exitCode = 1;
-      calls.child.emit('exit', 1, null);
+    if (String(url).startsWith('https://my.ippure.com/')) {
+      calls.fetch.push({ url, options });
+      if (tunnelDropsDuringLookup) {
+        calls.child.exitCode = 1;
+        calls.child.emit('exit', 1, null);
+      }
+      if (fetchError) throw fetchError;
+      if (ippureResponse) return ippureResponse;
+      return Response.json(info ?? { ip: '198.51.100.7', isResidential: true, riskScore: 39 });
     }
-    if (fetchError) throw fetchError;
-    return Response.json(info ?? { ip: '198.51.100.7', isResidential: true, riskScore: 39 });
+    calls.connectivity.push(String(url));
+    if (!connectivityAvailable) throw new Error('network unavailable');
+    return new Response('', { status: connectivityStatus });
   };
   const dependencies = {
     fetcher,
@@ -102,13 +108,46 @@ test('drops a failed VPN tunnel without querying IPPure or applying hostname fal
   assert.equal(calls.removed.length, 1);
 });
 
-test('drops the relay when IPPure fails instead of falling back to a matching hostname', async () => {
+test('falls back only when IPPure fails but an independent egress check succeeds', async () => {
   for (const message of ['IPPure unavailable', 'IPPure exit check timeout']) {
-    const { dependencies } = createHarness({ fetchError: new Error(message) });
+    const { calls, dependencies } = createHarness({
+      fetchError: new Error(message),
+      connectivityAvailable: true,
+    });
     const result = await probeResidentialExit({ ...server, hostName: 'vpn123456' }, dependencies);
-    assert.equal(result.residential, false, message);
-    assert.equal(result.source, 'ippure-probe-failed', message);
+    assert.equal(result.residential, true, message);
+    assert.equal(result.source, 'homeguardian-hostname-fallback', message);
+    assert.equal(calls.connectivity.length, 2, message);
   }
+});
+
+test('treats an HTTP response from an independent egress endpoint as proof of connectivity', async () => {
+  const { dependencies } = createHarness({
+    fetchError: new Error('IPPure unavailable'),
+    connectivityAvailable: true,
+    connectivityStatus: 403,
+  });
+  const result = await probeResidentialExit({ ...server, hostName: 'vpn123456' }, dependencies);
+  assert.equal(result.residential, true);
+  assert.equal(result.source, 'homeguardian-hostname-fallback');
+});
+
+test('drops the relay when both IPPure and independent egress checks fail', async () => {
+  const { calls, dependencies } = createHarness({ fetchError: new Error('IPPure exit check timeout') });
+  const result = await probeResidentialExit({ ...server, hostName: 'vpn123456' }, dependencies);
+  assert.equal(result.residential, false);
+  assert.equal(result.source, 'network-unreachable');
+  assert.equal(calls.connectivity.length, 2);
+});
+
+test('falls back when IPPure returns an error response but the tunnel is still live', async () => {
+  const { calls, dependencies } = createHarness({
+    ippureResponse: new Response('service unavailable', { status: 503 }),
+  });
+  const result = await probeResidentialExit({ ...server, hostName: 'vpn123456' }, dependencies);
+  assert.equal(result.residential, true);
+  assert.equal(result.source, 'homeguardian-hostname-fallback');
+  assert.equal(calls.connectivity.length, 0);
 });
 
 test('drops the relay if its tunnel exits while the IPPure request is in flight', async () => {
@@ -123,6 +162,7 @@ test('drops the relay if its tunnel exits while the IPPure request is in flight'
 
 test('probes servers sequentially and returns only residential exits', async () => {
   const order = [];
+  const classifications = [];
   let queryCount = 0;
   const servers = [
     { ...server, ip: '203.0.113.10' },
@@ -155,7 +195,9 @@ test('probes servers sequentially and returns only residential exits', async () 
       queueMicrotask(() => child.stdout.write('Initialization Sequence Completed\n'));
       return child;
     },
+    onResult(result) { classifications.push(result.source); },
   });
   assert.deepEqual(order, ['spawn', 'fetch:https://my.ippure.com/v1/info', 'spawn', 'fetch:https://my.ippure.com/v1/info']);
+  assert.deepEqual(classifications, ['ippure-openvpn-egress', 'ippure-openvpn-egress']);
   assert.deepEqual(results.map(item => item.ip), ['203.0.113.10']);
 });

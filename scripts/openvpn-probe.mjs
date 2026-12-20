@@ -3,10 +3,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodeProfile, validateServer } from '../public/subscription.mjs';
+import { classifyHomeGuardianHost } from '../residential.mjs';
 
 const OPENVPN_CONNECT_TIMEOUT_MS = 25_000;
 const IPPURE_TIMEOUT_MS = 12_000;
+const EGRESS_CHECK_TIMEOUT_MS = 8_000;
 const OPENVPN_KEEPALIVE_MS = 5_000;
+const EGRESS_CHECK_URLS = ['https://api.ipify.org?format=json', 'https://icanhazip.com/'];
 
 function stopProcess(child) {
   if (!child || child.exitCode !== null && child.exitCode !== undefined || child.signalCode) return Promise.resolve();
@@ -58,6 +61,8 @@ function waitForTunnel(command, args, timeoutMs, onChild) {
   });
 }
 
+class IpPureResponseError extends Error {}
+
 async function fetchCallerInfo(fetcher = fetch) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('IPPure exit check timeout')), IPPURE_TIMEOUT_MS);
@@ -67,17 +72,39 @@ async function fetchCallerInfo(fetcher = fetch) {
       headers: { accept: 'application/json', 'user-agent': 'vpngate-mihomo-sub/0.2.0' },
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`IPPure exit lookup HTTP ${response.status}`);
-    const info = await response.json();
+    if (!response.ok) throw new IpPureResponseError(`IPPure exit lookup HTTP ${response.status}`);
+    let info;
+    try {
+      info = await response.json();
+    } catch {
+      throw new IpPureResponseError('IPPure exit lookup returned invalid JSON');
+    }
     if (typeof info?.ip !== 'string' || typeof info.isResidential !== 'boolean') {
-      throw new Error('IPPure exit lookup omitted IP or residential flag');
+      throw new IpPureResponseError('IPPure exit lookup omitted IP or residential flag');
     }
     const score = Number(info.riskScore ?? info.fraudScore);
-    if (!Number.isFinite(score)) throw new Error('IPPure exit lookup omitted risk score');
+    if (!Number.isFinite(score)) throw new IpPureResponseError('IPPure exit lookup omitted risk score');
     return { ip: info.ip, residential: info.isResidential && score < 40, riskScore: score };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function canReachInternet(fetcher = fetch) {
+  const checks = await Promise.all(EGRESS_CHECK_URLS.map(async url => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), EGRESS_CHECK_TIMEOUT_MS);
+    timer.unref?.();
+    try {
+      const response = await fetcher(url, { headers: { accept: 'application/json, text/plain' }, signal: controller.signal });
+      return Number.isInteger(response?.status);
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  return checks.some(Boolean);
 }
 
 export async function probeResidentialExit(server, {
@@ -117,9 +144,21 @@ export async function probeResidentialExit(server, {
     };
   } catch (error) {
     const tunnelRunning = tunnelReady && child?.exitCode == null && child?.signalCode == null;
+    const internetReachable = tunnelRunning && (
+      error instanceof IpPureResponseError || await canReachInternet(fetcher)
+    );
+    if (internetReachable) {
+      return {
+        residential: classifyHomeGuardianHost(server.hostName),
+        source: 'homeguardian-hostname-fallback',
+        reason: error instanceof Error ? error.message : String(error),
+        elapsedMs: Date.now() - started,
+        vpnGateServerIP: server.ip,
+      };
+    }
     return {
       residential: false,
-      source: tunnelRunning ? 'ippure-probe-failed' : 'openvpn-probe-failed',
+      source: tunnelRunning ? 'network-unreachable' : 'openvpn-probe-failed',
       reason: error instanceof Error ? error.message : String(error),
       elapsedMs: Date.now() - started,
       vpnGateServerIP: server.ip,
@@ -131,9 +170,11 @@ export async function probeResidentialExit(server, {
 }
 
 export async function probeAllResidentialExits(servers, options = {}) {
+  const { onResult, ...probeOptions } = options;
   const results = [];
   for (const server of servers) {
-    const result = await probeResidentialExit(server, options);
+    const result = await probeResidentialExit(server, probeOptions);
+    onResult?.(result, server);
     if (result.residential) results.push({ ...server, residentialCheck: result });
   }
   return results;

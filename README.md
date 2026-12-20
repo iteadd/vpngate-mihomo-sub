@@ -2,7 +2,7 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-Import VPN Gate volunteer relays that pass the residential-candidate filter into Clash Verge Rev as a Mihomo subscription. While building each snapshot, the job starts an OpenVPN tunnel for every relay and queries IPPure's current-egress endpoint through that tunnel. A relay is dropped if its tunnel cannot be established or IPPure cannot return a valid result; only valid IPPure responses can classify and retain a residential exit that meets the risk threshold. Your device connects directly to the selected volunteer relay.
+Import VPN Gate volunteer relays that pass the residential-candidate filter into Clash Verge Rev as a Mihomo subscription. While building each snapshot, the job starts an OpenVPN tunnel for every relay and queries IPPure's current-egress endpoint through that tunnel. A relay is dropped if the tunnel cannot be established or is confirmed offline; if IPPure itself fails while an independent egress check confirms Internet access through the tunnel, the HomeGuardian hostname heuristic is used as a fallback. Your device connects directly to the selected volunteer relay.
 
 [Browse relays](https://your-worker.workers.dev/) · [Download subscription](https://your-worker.workers.dev/subscription.yaml) · [GitHub](https://github.com/iteadd/vpngate-mihomo-sub)
 
@@ -12,10 +12,10 @@ For every VPN Gate relay, snapshot generation:
 
 1. Starts OpenVPN from the relay's `.ovpn` profile and routes the default egress through the tunnel. A tunnel-handshake failure drops that relay; hostname rules cannot make a disconnected relay pass.
 2. After the tunnel is ready, requests IPPure's current-egress endpoint, `https://my.ippure.com/v1/info`. A valid response also confirms that the tunnel can reach the public Internet. The relay is retained only when the egress is marked residential and its risk score is below 40.
-3. If the tunnel is established but IPPure times out, has a network error, is blocked, or returns incomplete fields, the relay is dropped. There is no hostname fallback.
-4. A valid IPPure result is retained only when the egress is marked residential and its risk score is below 40; non-residential exits and scores of 40 or higher are dropped.
+3. If IPPure returns an HTTP error or invalid response, the received response confirms connectivity and the failure is treated as IPPure-specific. If IPPure produces no response or times out, the job then probes independent IP-check endpoints through the tunnel. A successful independent probe enables the HomeGuardian hostname fallback; if both IPPure and the independent checks fail, the relay is dropped as offline.
+4. The fallback rejects `public-vpn` and accepts `vpn` followed by at least five digits or `vpnv` followed by digits. A failed tunnel, a tunnel that disconnects during probing, or an explicit IPPure non-residential/risk score of 40 or higher always drops the relay.
 
-Probes run sequentially so concurrent OpenVPN tunnels cannot compete over the default route. Per-relay elapsed time includes tunnel establishment and the IPPure request; there is no separate connectivity probe outside the VPN.
+Probes run sequentially so concurrent OpenVPN tunnels cannot compete over the default route. There is no preflight connectivity check; independent egress checks run only after an IPPure lookup failure to distinguish an offline relay from an IPPure-specific issue.
 
 ## GitHub Actions + Cloudflare Worker without GitHub Pages
 

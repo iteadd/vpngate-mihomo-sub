@@ -2,7 +2,7 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md) · [Español](./README.es.md) · [हिन्दी](./README.hi.md) · [العربية](./README.ar.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
-把 VPN Gate 志愿者提供的公开节点作为 Mihomo 住宅候选订阅导入 Clash Verge Rev。快照生成时会逐个启动 OpenVPN 隧道，再通过隧道查询 IPPure 的当前出口接口：隧道无法建立或 IPPure 查询失败的节点直接丢弃；只有 IPPure 返回有效结果且出口符合住宅风险条件时才保留。设备会直接连接你选择的节点。你也可以在网页上筛选节点并下载原始 OpenVPN 配置。
+把 VPN Gate 志愿者提供的公开节点作为 Mihomo 住宅候选订阅导入 Clash Verge Rev。快照生成时会逐个启动 OpenVPN 隧道，再通过隧道查询 IPPure 的当前出口接口。隧道无法建立或确认无外网连通性的节点直接丢弃；若 IPPure 自身查询失败、但隧道经独立出口检查确认联网，才回退到 HomeGuardian 的 hostname 启发式。设备会直接连接你选择的节点。你也可以在网页上筛选节点并下载原始 OpenVPN 配置。
 
 [浏览节点](https://your-worker.workers.dev/?lang=zh-CN) · [下载订阅](https://your-worker.workers.dev/subscription.yaml) · [GitHub](https://github.com/iteadd/vpngate-mihomo-sub)
 
@@ -12,10 +12,10 @@
 
 1. 用节点自带的 `.ovpn` 配置启动 OpenVPN，并把默认出口路由导入隧道；隧道握手失败的节点直接丢弃，不会被 hostname 规则误收为住宅节点。
 2. 隧道建立后，请求 IPPure 的当前出口接口 `https://my.ippure.com/v1/info`。能取得有效响应即同时证明该隧道可访问外网；住宅标记为 `true` 且风险分低于 40 时才保留。
-3. 隧道建立后请求 IPPure 的当前出口接口 `https://my.ippure.com/v1/info`。查询超时、网络错误、被拒绝、返回无效字段或无法得到有效结果，均视为线路不可用并直接丢弃；不会回退到 hostname 启发式。
-4. 查询成功时，只有住宅标记为 `true` 且风险分低于 40 才保留；明确非住宅或风险分为 40 及以上的出口会被排除。
+3. 如果 IPPure 返回 HTTP 错误或无效响应，说明已收到 IPPure 服务器响应，认定线路联网但 IPPure 自身不可用；如果请求无响应或超时，则再经隧道访问 IP 检查服务。任一独立检查成功，才回退到 `HomeGuardian` hostname 规则；IPPure 与独立检查都失败时，判为线路不通并丢弃。
+4. 回退规则排除 `public-vpn`，接受 `vpn` 后接至少 5 位数字或 `vpnv` 后接数字的节点。无论是否回退，隧道无法建立、探测期间断开，或 IPPure 明确返回非住宅/风险分 40 及以上都会丢弃。
 
-探测是串行的，避免多个 OpenVPN 隧道同时改写默认路由。每个节点的总耗时包含隧道握手和 IPPure 查询；不再单独对节点 IP 做与 VPN 无关的预探测。
+探测按顺序执行，避免多个 OpenVPN 隧道同时改写默认路由。不单独提前做联网预探测；只有 IPPure 无法查询时，才经 VPN 隧道调用独立 IP 检查服务区分线路断网与 IPPure 自身故障。
 
 ## GitHub Actions + Cloudflare Worker（免费 GitHub 账户）
 
